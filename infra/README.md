@@ -26,6 +26,8 @@ Both services scale to zero, so an idle demo costs close to nothing within Cloud
 
 ## Deploy (first time)
 
+Step-by-step for Windows, including seeding Atlas: [`docs/deploy-gcp-windows.md`](../docs/deploy-gcp-windows.md).
+
 Prerequisites: a GCP project with billing enabled, `gcloud` and `terraform` installed, and a free MongoDB Atlas cluster.
 
 1. **MongoDB Atlas.** Create an M0 cluster and a database user. Under Network Access, allow `0.0.0.0/0`, because Cloud Run has no fixed outbound IP unless you add a NAT. Copy the `mongodb+srv://` connection string.
@@ -41,7 +43,8 @@ Prerequisites: a GCP project with billing enabled, `gcloud` and `terraform` inst
    cp terraform.tfvars.example terraform.tfvars   # fill in project_id, mongodb_uri, optional groq_api_key
    terraform init
    ```
-4. **Deploy.** `./deploy.sh` enables the APIs, creates the registry, builds both images with Cloud Build, then applies everything and prints `app_url`.
+4. **Seed data.** From `backend/`, with `MONGODB_URI` set to the Atlas string: `python scripts/seed_operational_data.py --reset`. Without it the dashboard is empty.
+5. **Deploy.** `./deploy.sh` enables the APIs, creates the registry, builds both images with Cloud Build, then applies everything and prints `app_url`.
 
 To redeploy after a code change, run `./deploy.sh` again. Images are tagged with the git commit.
 
@@ -52,6 +55,7 @@ To redeploy after a code change, run `./deploy.sh` again. Images are tagged with
 - **Knowledge base.** Cloud Run disks are wiped on restart. `SEED_KNOWLEDGE_ON_STARTUP=true` re-loads the synthetic SOPs when the vector store is empty. Documents uploaded through the UI are lost on restart; a managed vector DB or a mounted volume would fix that.
 - **Redis.** Without `redis_url`, sessions and rate limits are kept in memory and the backend is capped at one instance.
 - **Background monitor.** Cloud Run throttles CPU between requests, so the background loop is off. Use "Investigate now", or call `POST /api/v1/investigations/run` from Cloud Scheduler.
+- **Live feed.** The WebSocket at `/api/v1/live/ws` is in-process. Without Redis the backend runs one instance, so every browser gets every event. Cloud Run closes a request after its 300 s timeout; the browser reconnects on its own.
 - **Ollama.** Ollama is local-only. In the cloud, use `llm_provider = "groq"` or `mock`.
 - **State.** Terraform state is local. Use the commented GCS backend in `versions.tf` for shared state.
 

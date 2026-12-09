@@ -91,6 +91,15 @@ HospitalOps AI is an **operational decision-support system**, NOT a clinical dia
 | **M6: Real-Time & Event Intelligence** | **6.1** | **Event-Driven Architecture & Event System** | ✅ Complete | OperationalEvent envelope, 15 typed events catalog, deterministic SHA-256 idempotency, append-only MongoDB store, 30/30 tests pass, ADR-019 |
 | | **6.1.1** | **Event System Hardening & Reliability Verification** | ✅ Complete | Prohibit silent fallback, explicit test repo, 6 canonical categories, race-safe idempotency, tamper checksum, JWT actor binding, non-admin facility pinning, PHI scrubbing, /health endpoint, 44/44 tests pass |
 | | **6.2** | **Real-Time Event Processing & Operational Rule Engine** | ✅ Complete | Declarative AST condition evaluator (no eval/exec), time-window aggregation, epistemic category filtering, distributed consumer with worker lease recovery & backoff quarantine, deduplicated SHA-256 evaluation findings, versioned rules with facility scoping & RBAC, 38/38 tests pass, ADR-020 |
+| | **6.3** | **Autonomous Investigation** | ✅ Complete | Monitoring scan (occupancy, 7-day trend, upper forecast vs usable beds) picks the riskiest department, runs simulation + MILP optimizer, stores a PENDING recommendation; 24 h de-duplication; background loop every N minutes (`MONITORING_INTERVAL_MINUTES`) |
+| | **6.4** | **Human Approval & Audit** | ✅ Complete | Approve / reject / modify with a required reason; conditional update so two people cannot decide the same item; audit_logs record agent_id, decision, reason, tools_used, recommendation, human_decision, timestamp |
+| | **6.5** | **Alerts & Live Updates** | ✅ Complete | Alert per recommendation, acknowledge, optional webhook (`ALERT_WEBHOOK_URL`); WebSocket feed `/api/v1/live/ws` pushes recommendation/alert events to the bell, approvals and command center; 60 s poll kept as fallback |
+| **M7: AI Command Center** | **7** | **Command Center** | ✅ Complete | Dashboard situation report with reasons, "Why?" / "What if +20%?" buttons into copilot and scenarios, pending decision with approve/reject in place |
+| **M8: Production** | **8.1** | **Tests** | ✅ Complete | Backend pytest suite + frontend node:test; run all with `scripts/check.sh` |
+| | **8.3** | **Security** | ✅ Complete | JWT + refresh cookie, RBAC permissions, login rate limit, production refuses the default JWT secret |
+| | **8.4** | **Docker** | ✅ Complete | Production images: non-root backend honouring `$PORT`; nginx frontend proxying `/api` (and the WebSocket) to the backend |
+| | **8.5** | **CI** | ✅ Written | GitHub Actions removed (account billing lock); `infra/cloudbuild/ci.yaml` + `scripts/check.sh` |
+| | **8.6** | **Cloud Deployment** | ⏳ Not deployed | Terraform for GCP Cloud Run + Artifact Registry + Secret Manager in `infra/terraform/gcp`, `deploy.sh`; needs a GCP project and MongoDB Atlas. Never applied. |
 
 ---
 
@@ -1288,3 +1297,33 @@ HospitalOps AI is an **operational decision-support system**, NOT a clinical dia
      - Total backend tests: 525 passed across all milestones.
      - Created `docs/decisions/ADR-020-real-time-event-processing-and-rule-engine.md`.
 * **Next Planned Work:** Milestone 6, Chunk 6.3 (Real-Time Operational Monitoring Agent & Notification Center).
+
+---
+
+## 33. Work since 9 Dec 2026 (audit and finish after Antigravity)
+
+Antigravity built up to chunk 6.2. From 9 Dec 2026 the code was audited against the plan and finished. Commits on `main`, oldest first:
+
+| Commit | What |
+|:---|:---|
+| f257e22 | Operational forecasts for the live hospital (not only the research datasets) |
+| 70d803c | Simulation uses the observed arrival rate and length of stay; fake defaults removed |
+| e9d1345 | Optimizer baseline built from live data |
+| 3419a66 | User admin API, plan from department scenarios, Chroma client fix |
+| bcaba36 | UI rebuilt from scratch (old UI kept on branch `ui-v1`) |
+| 9803ba5 | Copilot answers from live hospital data (10 tools) |
+| 0fda843 | Chunks 6.3-6.5: monitoring agent, approvals with audit log, alerts |
+| 7d70cf3 | LLM: Groq (free API) and Ollama (local) through one OpenAI-compatible provider, with fallback; mock provider stays the default with no key; planner degrades to rule-based |
+| ae8ee69 | Six synthetic SOP/policy documents seeded; offline retrieval and extractive answers improved |
+| c0f7563 | Production Dockerfiles, GCP Cloud Run Terraform, deploy script |
+| d42c072 | Milestone 7 command center |
+| 8d1df1e | GitHub Actions removed; Cloud Build CI config + `scripts/check.sh` |
+| a91ca1f | Light theme; bed board 500 (BSON ObjectId) and dropped optimization audit entry fixed |
+| (this commit) | WebSocket live feed for recommendations and alerts; this context refresh |
+
+### Known limits (state them honestly)
+- Nothing is deployed. The Terraform has not been applied or validated with `terraform validate` in this environment.
+- The live feed is in-process: with more than one backend instance, an event reaches only browsers on the instance that published it; the 60 s poll covers the rest. Redis pub/sub would remove this.
+- Groq and Ollama were tested against a fake OpenAI-compatible server only; the build sandbox cannot reach either.
+- Prophet failed and the LSTM was not executed in the benchmark environment; the model lab shows them as failed/missing rather than hiding them.
+- SOP documents are synthetic, written for the demo; they are not real hospital policy.

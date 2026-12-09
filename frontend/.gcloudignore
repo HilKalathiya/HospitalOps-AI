@@ -1,0 +1,4 @@
+# Files not uploaded to Cloud Build (deploy.sh). Same rules as the Docker build context.
+.gcloudignore
+.git
+#!include:.dockerignore
