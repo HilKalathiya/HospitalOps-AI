@@ -18,6 +18,7 @@ from app.api.v1.endpoints import (
     health,
     knowledge,
     multi_agent,
+    operational_forecast,
     optimization,
     patients,
     resources,
@@ -139,6 +140,12 @@ v1_router.include_router(
     rules.router,
     prefix="/rule",
     tags=["rules"],
+)
+
+v1_router.include_router(
+    operational_forecast.router,
+    prefix="/forecast/operational",
+    tags=["forecast"],
 )
 
 v1_router.include_router(
