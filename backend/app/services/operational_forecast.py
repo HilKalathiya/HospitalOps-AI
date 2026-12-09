@@ -239,3 +239,39 @@ class OperationalForecastService:
     @classmethod
     def clear_cache(cls) -> None:
         cls._cache.clear()
+
+
+async def department_demand_forecasts(
+    analytics: AnalyticsService, horizon: int
+) -> dict[str, dict[str, Any]]:
+    """
+    Census (occupied beds) forecast per department, for the optimizer.
+
+    Returns {department_id: {"name", "capacity", "point", "upper", "model"}}.
+    Cached together with the other operational forecasts.
+    """
+    key = ("__departments__", horizon)
+    hit = OperationalForecastService._cache.get(key)
+    if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+
+    overview = await analytics.overview()
+    out: dict[str, dict[str, Any]] = {}
+    for dept in overview["departments"]:
+        rows = (await analytics.department_daily(dept["department_id"], HISTORY_DAYS))[:-1]
+        y = np.array([r["icu_census"] for r in rows], dtype=float)
+        if len(y) < SEASON * 6 or not np.any(y):
+            continue
+        res = forecast_series(y, horizon)
+        out[dept["department_id"]] = {
+            "name": dept["name"],
+            "department_type": dept["department_type"],
+            "capacity": dept["total_beds"] - dept["maintenance"],
+            "current": dept["occupied"],
+            "point": res["point"],
+            "upper": res["upper"],
+            "model": res["model"],
+            "backtest_mae": res["backtest_mae"],
+        }
+    OperationalForecastService._cache[key] = (time.monotonic(), out)
+    return out

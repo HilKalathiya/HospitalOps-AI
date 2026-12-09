@@ -7,10 +7,12 @@ Strictly planning-only: never mutates live patient, bed, or resource collections
 """
 
 import logging
+import math
 import uuid
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.models.audit_log import ActorType, AuditLogCreate
 from app.models.optimization import (
@@ -69,100 +71,121 @@ class OptimizationService:
         self.simulations_repo = simulations_repo
         self.solver = ScipyMilpSolver()
 
+    # Planning ratios: units of a resource pool needed per occupied bed in the
+    # department that pool serves. These are configurable planning assumptions
+    # (typical staffing/equipment norms), not measured values.
+    PLANNING_RATIOS: dict[tuple[str, str], float] = {
+        ("VENTILATOR", "ICU"): 0.6,
+        ("VENTILATOR", "ER"): 0.1,
+        ("MONITOR", "ICU"): 1.0,
+        ("MONITOR", "ER"): 0.6,
+        ("MONITOR", "CARD"): 0.5,
+        ("EQUIPMENT", "GEN"): 0.6,
+        ("STAFFING", "ICU"): 0.5,
+        ("STAFFING", "ER"): 0.4,
+        ("STAFFING", "GEN"): 0.25,
+    }
+    SURGE_SHARE = 0.25  # surge beds a department can open, as a share of its capacity
+
     async def gather_default_baseline(
         self, horizon: int = 7
     ) -> tuple[list[DepartmentDemandInput], list[ResourceRequirementInput]]:
         """
-        Builds operational baseline department demands and resource inventories.
-        Queries live collections when populated, or returns validated reference defaults.
+        Department demand and resource pools for the optimizer.
+
+        With a live database: every department with beds, its usable capacity,
+        a census forecast for each day of the horizon (operational forecast,
+        point estimate), and each resource pool with its planning ratio.
+        Without a database (unit tests, offline docs) a small reference example
+        is returned instead.
         """
-        # Default reference departments
+        db = getattr(self.beds_repo, "_db", None)
+        if isinstance(db, AsyncIOMotorDatabase):
+            return await self._live_baseline(db, horizon)
+        return self._reference_baseline(horizon)
+
+    async def _live_baseline(
+        self, db: AsyncIOMotorDatabase, horizon: int  # type: ignore[type-arg]
+    ) -> tuple[list[DepartmentDemandInput], list[ResourceRequirementInput]]:
+        from app.services.analytics import AnalyticsService
+        from app.services.operational_forecast import department_demand_forecasts
+
+        forecasts = await department_demand_forecasts(AnalyticsService(db), horizon)
+        if not forecasts:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="No departments with bed and admission history; cannot build a demand baseline.",
+            )
         departments = [
             DepartmentDemandInput(
-                department_id="DEPT-ICU",
-                name="Intensive Care Unit",
-                baseline_capacity=20,
-                demand_series=[22.0, 24.0, 26.0, 25.0, 23.0, 21.0, 19.0][:horizon],
-                max_surge_capacity=10,
+                department_id=dept_id,
+                name=f["name"],
+                baseline_capacity=int(f["capacity"]),
+                demand_series=[round(v, 1) for v in f["point"][:horizon]],
+                max_surge_capacity=max(1, math.ceil(f["capacity"] * self.SURGE_SHARE)),
+            )
+            for dept_id, f in forecasts.items()
+        ]
+        resources: list[ResourceRequirementInput] = []
+        docs = await db["resources"].find({"status": "OPERATIONAL"}, {"_id": 0}).to_list(None)
+        for doc in docs:
+            dept = doc.get("department_id")
+            ratio = self.PLANNING_RATIOS.get((doc["resource_type"], dept or ""))
+            if not ratio or dept not in forecasts:
+                continue
+            resources.append(
+                ResourceRequirementInput(
+                    resource_type=f"{doc['resource_type']}_{dept}",
+                    name=doc["name"],
+                    available_inventory=int(doc["quantity_total"]),
+                    ratios_per_department={dept: ratio},
+                )
+            )
+        return departments, resources
+
+    @staticmethod
+    def _reference_baseline(
+        horizon: int,
+    ) -> tuple[list[DepartmentDemandInput], list[ResourceRequirementInput]]:
+        """Small fixed example used only when no database is connected."""
+        series = {
+            "DEPT-ICU": [22.0, 24.0, 26.0, 25.0, 23.0, 21.0, 19.0],
+            "DEPT-EMERGENCY": [32.0, 35.0, 38.0, 36.0, 33.0, 31.0, 29.0],
+            "DEPT-GENERAL": [58.0, 62.0, 65.0, 64.0, 61.0, 59.0, 57.0],
+        }
+
+        def padded(values: list[float]) -> list[float]:
+            return (values + [values[-1]] * horizon)[:horizon]
+
+        departments = [
+            DepartmentDemandInput(
+                department_id="DEPT-ICU", name="Intensive Care Unit", baseline_capacity=20,
+                demand_series=padded(series["DEPT-ICU"]), max_surge_capacity=10,
             ),
             DepartmentDemandInput(
-                department_id="DEPT-EMERGENCY",
-                name="Emergency Department",
-                baseline_capacity=30,
-                demand_series=[32.0, 35.0, 38.0, 36.0, 33.0, 31.0, 29.0][:horizon],
-                max_surge_capacity=15,
+                department_id="DEPT-EMERGENCY", name="Emergency Department", baseline_capacity=30,
+                demand_series=padded(series["DEPT-EMERGENCY"]), max_surge_capacity=15,
             ),
             DepartmentDemandInput(
-                department_id="DEPT-GENERAL",
-                name="General Medical Ward",
-                baseline_capacity=60,
-                demand_series=[58.0, 62.0, 65.0, 64.0, 61.0, 59.0, 57.0][:horizon],
-                max_surge_capacity=20,
+                department_id="DEPT-GENERAL", name="General Medical Ward", baseline_capacity=60,
+                demand_series=padded(series["DEPT-GENERAL"]), max_surge_capacity=20,
             ),
         ]
-
-        # Pad or truncate demand series to match requested horizon
-        for dept in departments:
-            while len(dept.demand_series) < horizon:
-                last_val = (
-                    dept.demand_series[-1] if dept.demand_series else float(dept.baseline_capacity)
-                )
-                dept.demand_series.append(last_val)
-
         resources = [
             ResourceRequirementInput(
-                resource_type="VENTILATOR",
-                name="Mechanical Ventilator",
-                available_inventory=35,
+                resource_type="VENTILATOR", name="Mechanical Ventilator", available_inventory=35,
                 ratios_per_department={"DEPT-ICU": 0.8, "DEPT-EMERGENCY": 0.15},
             ),
             ResourceRequirementInput(
-                resource_type="MONITOR",
-                name="Multiparameter Patient Monitor",
+                resource_type="MONITOR", name="Multiparameter Patient Monitor",
                 available_inventory=90,
-                ratios_per_department={
-                    "DEPT-ICU": 1.0,
-                    "DEPT-EMERGENCY": 0.6,
-                    "DEPT-GENERAL": 0.25,
-                },
+                ratios_per_department={"DEPT-ICU": 1.0, "DEPT-EMERGENCY": 0.6, "DEPT-GENERAL": 0.25},
             ),
             ResourceRequirementInput(
-                resource_type="INFUSION_PUMP",
-                name="Smart Infusion Pump",
-                available_inventory=120,
-                ratios_per_department={
-                    "DEPT-ICU": 2.5,
-                    "DEPT-EMERGENCY": 1.0,
-                    "DEPT-GENERAL": 0.5,
-                },
+                resource_type="INFUSION_PUMP", name="Smart Infusion Pump", available_inventory=120,
+                ratios_per_department={"DEPT-ICU": 2.5, "DEPT-EMERGENCY": 1.0, "DEPT-GENERAL": 0.5},
             ),
         ]
-
-        # If live database is connected and populated, enrich baseline capacities and inventories
-        if self.beds_repo:
-            try:
-                for dept in departments:
-                    count = await self.beds_repo.count_beds(
-                        filters={"department_id": dept.department_id}
-                    )
-                    if isinstance(count, int) and count > 0:
-                        dept.baseline_capacity = count
-            except Exception as e:
-                logger.debug("Could not enrich department capacities from beds repo: %s", e)
-
-        if self.resources_repo:
-            try:
-                for res in resources:
-                    doc = await self.resources_repo.find_by_type(res.resource_type)
-                    if (
-                        doc
-                        and hasattr(doc, "quantity_available")
-                        and isinstance(doc.quantity_available, int)
-                    ):
-                        res.available_inventory = doc.quantity_available
-            except Exception as e:
-                logger.debug("Could not enrich resources from resources repo: %s", e)
-
         return departments, resources
 
     @staticmethod

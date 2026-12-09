@@ -253,6 +253,26 @@ class AnalyticsService:
         ).to_list(None)
         return daily_series(admissions, depts, start, end)
 
+    async def department_daily(self, department_id: str, days: int = 90) -> list[dict[str, Any]]:
+        """
+        Daily series for one department. The department is treated as the only
+        "ICU-type" unit so `icu_census` / `icu_occupancy_pct` hold its census.
+        """
+        now = datetime.now(tz=UTC)
+        end = now.date()
+        start = end - timedelta(days=days - 1)
+        window_start = datetime.combine(start, datetime.min.time(), tzinfo=UTC)
+        dept = await self.db["departments"].find_one({"department_id": department_id}, {"_id": 0})
+        if not dept:
+            return []
+        admissions = await self.db["admissions"].find(
+            {"department_id": department_id,
+             "$or": [{"discharged_at": None}, {"discharged_at": {"$gte": window_start}}]},
+            {"_id": 0, "admitted_at": 1, "discharged_at": 1, "department_id": 1,
+             "emergency": 1, "status": 1},
+        ).to_list(None)
+        return daily_series(admissions, [{**dept, "department_type": "ICU"}], start, end)
+
     async def diagnosis_mix(self, days: int = 30, now: datetime | None = None) -> list[dict[str, Any]]:
         now = now or datetime.now(tz=UTC)
         since = now - timedelta(days=days)
