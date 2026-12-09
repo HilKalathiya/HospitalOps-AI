@@ -10,6 +10,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     admissions,
     agents,
+    analytics,
     auth,
     beds,
     events,
@@ -138,4 +139,10 @@ v1_router.include_router(
     rules.router,
     prefix="/rule",
     tags=["rules"],
+)
+
+v1_router.include_router(
+    analytics.router,
+    prefix="/analytics",
+    tags=["analytics"],
 )
