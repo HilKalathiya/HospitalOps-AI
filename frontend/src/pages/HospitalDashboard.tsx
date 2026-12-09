@@ -7,6 +7,8 @@ import { fmt, riskFromPct, riskHex } from '../lib/format'
 import { Card, CardHeader, EmptyState, ErrorState, Meter, PageHeader, RiskBadge, Segmented, Skeleton, Stat } from '../ui/primitives'
 import { AreaTrend, HBars, LineTrend, StackedBars } from '../charts/TrendChart'
 import { C } from '../charts/palette'
+import { CommandCenter } from '../components/command/CommandCenter'
+import { useAuth } from '../context/AuthContext'
 
 export default function HospitalDashboard() {
   const [days, setDays] = useState(60)
@@ -16,6 +18,7 @@ export default function HospitalDashboard() {
 
   const o = overview.data
   const k = o?.kpis
+  const { hasPermission } = useAuth()
 
   return (
     <>
@@ -45,6 +48,8 @@ export default function HospitalDashboard() {
           />
         </Card>
       ) : (
+        <>
+        {o && hasPermission('alerts.read') && <CommandCenter overview={o} />}
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
           {k ? (
             <>
@@ -59,6 +64,7 @@ export default function HospitalDashboard() {
             Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[118px] rounded-2xl" />)
           )}
         </div>
+        </>
       )}
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">

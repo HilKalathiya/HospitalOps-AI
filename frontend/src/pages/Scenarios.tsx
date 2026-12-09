@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { CheckCircle2, FlaskConical, History, Play, Sparkles, Target } from 'lucide-react'
 import { analyticsApi } from '../api/analytics'
@@ -153,7 +154,17 @@ function PlanPanel({ sim }: { sim: SimulationResponse }) {
 }
 
 export default function Scenarios() {
-  const [form, setForm] = useState<FormState>(DEFAULT_FORM)
+  const [params] = useSearchParams()
+  // Deep links from the command center, e.g. /scenarios?dept=ER&surge=20
+  const [form, setForm] = useState<FormState>(() => {
+    const dept = params.get('dept')
+    const surge = Number(params.get('surge'))
+    return {
+      ...DEFAULT_FORM,
+      ...(dept ? { department_id: dept } : {}),
+      ...(Number.isFinite(surge) && params.has('surge') ? { admission_surge_pct: Math.max(-50, Math.min(200, surge)) } : {}),
+    }
+  })
   const [running, setRunning] = useState(false)
   const [runError, setRunError] = useState<unknown>()
   const [sim, setSim] = useState<SimulationResponse>()
