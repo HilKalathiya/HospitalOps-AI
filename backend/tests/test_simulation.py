@@ -347,3 +347,50 @@ def test_api_list_simulations_success():
     assert resp_json["meta"]["pagination"]["total"] == 1
 
     app.dependency_overrides.clear()
+
+
+# ── Baseline realism (9 Dec 2026 fixes) ───────────────────────────────────────
+
+
+def test_slower_discharges_raise_occupancy_and_report_first_breach():
+    service = SimulationService(simulations_repo=AsyncMock())
+    baseline = {
+        "total_beds": 20,
+        "occupied_beds": 17,
+        "reserved_beds": 0,
+        "current_active_load": 17,
+        "daily_admission_baseline": 4.0,
+        "avg_los_days": 4.0,
+    }
+    base_dt = datetime(2026, 12, 9, tzinfo=UTC)
+    normal = service._simulate_trajectory(
+        SimulationParameters(horizon_days=7), baseline, base_dt
+    )
+    slower = service._simulate_trajectory(
+        SimulationParameters(horizon_days=7, discharge_change_pct=-30.0), baseline, base_dt
+    )
+    assert slower.peak_occupancy_pct > normal.peak_occupancy_pct
+    assert normal.first_breach_date is None
+    assert slower.first_breach_date is not None
+    assert slower.first_breach_date == slower.shortage_periods[0].start_date
+
+
+@pytest.mark.asyncio
+async def test_baseline_uses_observed_rate_and_los_and_refuses_empty_scope():
+    beds = AsyncMock()
+    admissions = AsyncMock()
+    admissions.mean_daily_admissions.return_value = 3.5
+    admissions.mean_length_of_stay_days.return_value = 4.2
+    service = SimulationService(
+        simulations_repo=AsyncMock(), beds_repo=beds, admissions_repo=admissions
+    )
+    beds.count_beds.side_effect = [24, 20, 1, 1]
+    baseline = await service._gather_baseline("ICU", None)
+    assert baseline["total_beds"] == 23  # one bed in maintenance
+    assert baseline["daily_admission_baseline"] == 3.5
+    assert baseline["avg_los_days"] == 4.2
+    assert baseline["baseline_source"] == "observed_14d_mean"
+
+    beds.count_beds.side_effect = [0, 0, 0, 0]
+    with pytest.raises(ValueError):
+        await service._gather_baseline("NOPE", None)

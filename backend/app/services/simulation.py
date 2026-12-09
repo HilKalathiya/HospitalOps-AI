@@ -74,30 +74,42 @@ class SimulationService:
                 occupied_beds = await self.beds_repo.count_beds(filters=occupied_filters)
                 reserved_filters = {**filters, "status": BedStatus.RESERVED.value}
                 reserved_beds = await self.beds_repo.count_beds(filters=reserved_filters)
+                maintenance_filters = {**filters, "status": BedStatus.MAINTENANCE.value}
+                maintenance = await self.beds_repo.count_beds(filters=maintenance_filters)
+                # Beds under maintenance cannot take patients.
+                if isinstance(maintenance, int) and 0 < maintenance < total_beds:
+                    total_beds -= maintenance
             except Exception as err:
                 logger.warning(
                     "Live bed count unavailable; using operational baseline defaults: %s", err
                 )
 
-        # Baseline defaults if inventory is empty or unavailable
         if total_beds == 0:
-            total_beds = 60
-            occupied_beds = 42
-            reserved_beds = 3
+            # No silent defaults: a what-if on an empty or unknown scope is meaningless.
+            scope = f"department '{department_id}'" if department_id else "the hospital"
+            raise ValueError(f"No beds are registered for {scope}; cannot build a baseline.")
 
         current_active = occupied_beds + reserved_beds
 
-        # Baseline admission volume estimate
-        daily_admissions_baseline = max(5.0, current_active / 5.0)
+        # Arrival rate: observed mean admissions/day in scope over the last 14 days.
+        # Length of stay: observed mean over stays discharged in the last 60 days.
+        daily_admissions_baseline: float | None = None
+        observed_los: float | None = None
         if self.admissions_repo:
             try:
-                recent_admissions = await self.admissions_repo.count_admissions(
-                    filters={"status": "ACTIVE"}
-                )
-                if recent_admissions > 0:
-                    daily_admissions_baseline = float(recent_admissions)
-            except Exception:
-                pass
+                rate = await self.admissions_repo.mean_daily_admissions(department_id)
+                los = await self.admissions_repo.mean_length_of_stay_days(department_id)
+                daily_admissions_baseline = float(rate) if isinstance(rate, int | float) else None
+                observed_los = float(los) if isinstance(los, int | float) else None
+            except Exception as err:
+                logger.warning("Admission history unavailable for baseline: %s", err)
+        observed_los = observed_los if observed_los and observed_los > 0 else None
+        if daily_admissions_baseline is None:
+            # Steady-state assumption: arrivals ~= discharges = occupied / LOS.
+            daily_admissions_baseline = current_active / (observed_los or 5.0)
+            baseline_source = "steady_state_estimate"
+        else:
+            baseline_source = "observed_14d_mean"
 
         baseline = {
             "total_beds": total_beds,
@@ -105,13 +117,15 @@ class SimulationService:
             "reserved_beds": reserved_beds,
             "current_active_load": current_active,
             "daily_admission_baseline": round(daily_admissions_baseline, 2),
+            "avg_los_days": round(observed_los, 2) if observed_los else None,
+            "baseline_source": baseline_source,
             "department_id": department_id,
         }
 
         # Resource baseline if specified
         if resource_type:
-            total_qty = 20
-            avail_qty = 15
+            total_qty = 0
+            avail_qty = 0
             if self.resources_repo:
                 try:
                     res_query: dict = {"resource_type": resource_type}
@@ -125,6 +139,8 @@ class SimulationService:
                         avail_qty = sum(r.quantity_available for r in resources)
                 except Exception:
                     pass
+            if total_qty == 0:
+                raise ValueError(f"No '{resource_type}' inventory is registered for this scope.")
             baseline["resource_type"] = resource_type
             baseline["resource_quantity_total"] = total_qty
             baseline["resource_quantity_available"] = avail_qty
@@ -141,8 +157,9 @@ class SimulationService:
         Executes deterministic day-by-day discrete-time simulation math.
         """
         horizon = params.horizon_days
-        los = params.avg_los_days
+        los = params.avg_los_days or baseline.get("avg_los_days") or 5.0
         surge_mult = 1.0 + (params.admission_surge_pct / 100.0)
+        discharge_mult = 1.0 + (getattr(params, "discharge_change_pct", 0.0) / 100.0)
 
         base_beds = baseline["total_beds"]
         effective_capacity = max(1, base_beds + params.capacity_delta_beds)
@@ -160,6 +177,7 @@ class SimulationService:
         total_unmet = 0.0
         peak_res_deficit = 0.0
 
+        first_breach: str | None = None
         in_shortage = False
         shortage_start: str | None = None
         shortage_peak_val = 0.0
@@ -172,14 +190,15 @@ class SimulationService:
             sim_adm = max(0.0, daily_adm_base * surge_mult)
 
             # Outflow: rate determined by length of stay
-            sim_disch = max(0.0, current_occupied / los)
+            sim_disch = max(0.0, current_occupied / los * discharge_mult)
 
             # Unconstrained prospective load
             prospective_load = max(0.0, current_occupied + sim_adm - sim_disch)
 
             # Bed shortage evaluation
             deficit = max(0.0, prospective_load - effective_capacity)
-            occ_pct = round(min(200.0, (prospective_load / effective_capacity) * 100.0), 1)
+            # Demand as a share of capacity; above 100% means patients without a bed.
+            occ_pct = round((prospective_load / effective_capacity) * 100.0, 1)
 
             # Actual realizable occupancy
             realized_occ = min(float(effective_capacity), prospective_load)
@@ -195,6 +214,8 @@ class SimulationService:
                     peak_res_deficit = res_deficit
 
             if deficit > 0:
+                if first_breach is None:
+                    first_breach = cur_date
                 days_in_shortage += 1
                 total_unmet += deficit - max(0.0, prospective_load - sim_adm - effective_capacity)
                 if not in_shortage:
@@ -290,6 +311,7 @@ class SimulationService:
             peak_resource_deficit=round(peak_res_deficit, 1) if peak_res_deficit > 0 else None,
             shortage_periods=shortage_periods,
             projections=projections,
+            first_breach_date=first_breach,
             summary=summary,
             operational_implications=implications,
         )

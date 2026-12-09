@@ -1,3 +1,4 @@
+
 """
 HospitalOps AI — Admissions repository.
 
@@ -7,6 +8,8 @@ Provides the data access layer for the admissions collection.
 Full CRUD methods are not yet implemented — that belongs in Chunk 1.2 (Domain APIs).
 This file establishes the repository pattern and declares required indexes.
 """
+
+from datetime import UTC, datetime, timedelta
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -117,3 +120,34 @@ class AdmissionsRepository(BaseRepository):
     async def count_admissions(self, filters: dict | None = None) -> int:
         """Count total admissions matching the filters."""
         return await self.collection.count_documents(filters or {})
+
+    async def mean_daily_admissions(
+        self, department_id: str | None, days: int = 14, now: datetime | None = None
+    ) -> float | None:
+        """Mean admissions per day over the last `days` full days (None if no data)."""
+        now = now or datetime.now(tz=UTC)
+        end = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        start = end - timedelta(days=days)
+        query: dict = {"admitted_at": {"$gte": start, "$lt": end}, "status": {"$ne": "CANCELLED"}}
+        if department_id:
+            query["department_id"] = department_id
+        count = await self.collection.count_documents(query)
+        return count / days if count else None
+
+    async def mean_length_of_stay_days(
+        self, department_id: str | None, days: int = 60, now: datetime | None = None
+    ) -> float | None:
+        """Mean length of stay (days) of stays discharged in the last `days` days."""
+        now = now or datetime.now(tz=UTC)
+        match: dict = {"discharged_at": {"$gte": now - timedelta(days=days)}}
+        if department_id:
+            match["department_id"] = department_id
+        pipeline = [
+            {"$match": match},
+            {"$project": {"los_ms": {"$subtract": ["$discharged_at", "$admitted_at"]}}},
+            {"$group": {"_id": None, "avg_ms": {"$avg": "$los_ms"}, "n": {"$sum": 1}}},
+        ]
+        rows = await self.collection.aggregate(pipeline).to_list(1)
+        if not rows or not rows[0].get("n"):
+            return None
+        return rows[0]["avg_ms"] / 86_400_000

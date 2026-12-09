@@ -82,11 +82,20 @@ class SimulationParameters(HospitalOpsBaseModel):
         default=0,
         description="Hypothetical bed capacity adjustment (+surge beds or converted beds).",
     )
-    avg_los_days: float = Field(
-        default=5.0,
+    avg_los_days: float | None = Field(
+        default=None,
         ge=0.5,
         le=60.0,
-        description="Expected average length of stay in days for turnover modeling.",
+        description=(
+            "Average length of stay override in days. When omitted, the mean length of "
+            "stay observed in the department over the last 60 days is used."
+        ),
+    )
+    discharge_change_pct: float = Field(
+        default=0.0,
+        ge=-90.0,
+        le=200.0,
+        description="Hypothetical change in discharge rate (e.g. -10.0 for 10% slower discharges).",
     )
     resource_type: str | None = Field(
         default=None,
@@ -129,6 +138,9 @@ class SimulationOutcome(HospitalOpsBaseModel):
     )
     projections: list[SimulationTimeseriesPoint] = Field(
         default_factory=list, description="Day-by-day projected simulation trajectory."
+    )
+    first_breach_date: str | None = Field(
+        default=None, description="First projected day on which demand exceeds bed capacity."
     )
     summary: str = Field(description="Executive plain-language summary of simulation outcome.")
     operational_implications: list[str] = Field(

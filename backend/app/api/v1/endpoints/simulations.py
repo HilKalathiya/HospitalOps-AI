@@ -7,7 +7,7 @@ bed conversions, and equipment/resource bottleneck evaluations.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.dependencies import get_simulation_service, require_permission
 from app.core.request_context import get_request_id
@@ -35,7 +35,10 @@ async def run_simulation(
     Strictly read-only with respect to live hospital beds, admissions, and resources.
     Persists the execution result in simulation_runs collection for auditable decision support.
     """
-    result = await service.run_simulation(request, current_user)
+    try:
+        result = await service.run_simulation(request, current_user)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     return SuccessResponse(data=result)
 
 
