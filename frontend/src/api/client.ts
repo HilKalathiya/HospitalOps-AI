@@ -139,3 +139,16 @@ export const apiClient = {
   delete: <TResponse>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
     request<TResponse>(path, { ...options, method: 'DELETE' }),
 }
+
+/** Build a query string from a params object, skipping empty values. */
+export function toQuery(params?: object): string {
+  if (!params) return ''
+  const query = new URLSearchParams()
+  Object.entries(params as Record<string, unknown>).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      query.append(key, String(value))
+    }
+  })
+  const qs = query.toString()
+  return qs ? `?${qs}` : ''
+}

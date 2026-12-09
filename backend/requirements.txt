@@ -27,3 +27,15 @@ tabulate==0.9.0
 torch>=2.1.0
 mlflow>=2.18.0
 
+
+# Statistical forecasting and optimization
+statsmodels==0.15.0
+prophet==1.5.0
+scipy==1.17.1
+
+# Knowledge / RAG
+chromadb==1.5.9
+tiktoken==0.14.0
+pypdf==7.3.1
+python-docx==1.2.0
+beautifulsoup4==4.15.0

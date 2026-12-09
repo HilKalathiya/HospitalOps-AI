@@ -1,0 +1,3 @@
+# Optional: real semantic embeddings (EMBEDDING_PROVIDER=sentence_transformers).
+# The default provider is local_deterministic and needs nothing extra.
+sentence-transformers==6.3.0

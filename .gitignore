@@ -16,8 +16,9 @@ sdist/
 wheels/
 *.egg-link
 .installed.cfg
-lib/
-lib64/
+/lib/
+backend/lib/
+/lib64/
 .eggs/
 
 # Virtual environments
@@ -71,8 +72,9 @@ Desktop.ini
 *.swo
 *~
 
-# ─── MongoDB local data ───────────────────────────────────────────────────────
-data/
+# ─── Local data (MongoDB volumes, raw datasets, vector stores) ───────────────
+/data/
+backend/data/
 
 # ─── Misc ─────────────────────────────────────────────────────────────────────
 *.pid
@@ -94,3 +96,6 @@ mlruns/
 # ─── Knowledge Base & Vector Store ───────────────────────────────────────────
 backend/data/knowledge/
 data/knowledge/
+
+# TypeScript incremental build cache
+*.tsbuildinfo

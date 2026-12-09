@@ -34,6 +34,16 @@ class AgentMemoryRepository(BaseRepository):
     def __init__(self, db: AsyncIOMotorDatabase) -> None:  # type: ignore[type-arg]
         super().__init__(db)
 
+    async def ensure_indexes(self) -> None:
+        """Indexes for user-scoped lookups and lifecycle filtering."""
+        await self.collection.create_index("memory_id", unique=True)
+        await self.collection.create_index(
+            [("user_id", pymongo.ASCENDING), ("status", pymongo.ASCENDING)]
+        )
+        await self.collection.create_index(
+            [("user_id", pymongo.ASCENDING), ("category", pymongo.ASCENDING)]
+        )
+
     async def create_memory(self, doc: AgentMemoryDocument) -> AgentMemoryDocument:
         """Persist a new memory or memory candidate document."""
         data = doc.model_dump(by_alias=True, exclude_none=True)

@@ -11,7 +11,7 @@ export const Login: React.FC = () => {
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   
-  const { isAuthenticated, login, loginWithDemoUser } = useAuth()
+  const { isAuthenticated, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -34,14 +34,6 @@ export const Login: React.FC = () => {
       await login(response.access_token)
       navigate(from, { replace: true })
     } catch (err: unknown) {
-      console.warn('Backend auth endpoint unreachable or offline; attempting demo session fallback...', err)
-      // Allow seamless local demo access for seeded accounts
-      if (email.includes('@hospitalops.local') && password.length >= 6) {
-        loginWithDemoUser(email)
-        navigate(from, { replace: true })
-        return
-      }
-
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const apiError = (err as any)?.apiError
       let errorMsg = 'Invalid email address or password'
@@ -56,11 +48,6 @@ export const Login: React.FC = () => {
     } finally {
       setIsSubmitting(false)
     }
-  }
-
-  const handleOpenWorkspace = () => {
-    loginWithDemoUser('admin@hospitalops.local')
-    navigate(from, { replace: true })
   }
 
   const fillCredentials = (userEmail: string, userPass: string) => {
@@ -156,15 +143,6 @@ export const Login: React.FC = () => {
           </form>
 
           <div className="h-px bg-line my-4" />
-
-          {/* Local Research Workspace Fast Action */}
-          <button
-            type="button"
-            onClick={handleOpenWorkspace}
-            className="w-full h-[35px] bg-transparent border border-white/[0.1] hover:border-white/[0.18] hover:bg-white/[0.035] rounded-[6px] text-[#bdbdc5] text-[10.5px] transition-all font-medium"
-          >
-            Open local research workspace
-          </button>
 
           <p className="text-center text-[#66666e] text-[9px] leading-relaxed mt-4 max-w-[310px] mx-auto">
             Configured authentication connects to local FastAPI. MIMIC-IV protected records remain local.

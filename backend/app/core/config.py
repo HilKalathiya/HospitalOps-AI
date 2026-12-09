@@ -6,10 +6,26 @@ The application will fail to start if required variables are missing or invalid.
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Absolute path of the backend/ directory. Relative storage paths are resolved
+# against it so the API behaves the same whether it is started from the repo
+# root, from backend/, or inside the Docker image (/app).
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+def _resolve_backend_path(value: str) -> str:
+    path = Path(value)
+    if path.is_absolute():
+        return str(path)
+    parts = path.parts
+    if parts and parts[0] == "backend":
+        path = Path(*parts[1:]) if len(parts) > 1 else Path(".")
+    return str(BACKEND_DIR / path)
 
 
 class Settings(BaseSettings):
@@ -97,6 +113,11 @@ class Settings(BaseSettings):
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"
+
+    @field_validator("knowledge_storage_dir", "chromadb_dir")
+    @classmethod
+    def resolve_storage_dir(cls, v: str) -> str:
+        return _resolve_backend_path(v)
 
     @field_validator("mongodb_uri")
     @classmethod
