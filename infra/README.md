@@ -4,7 +4,8 @@
 |---|---|
 | `terraform/gcp/` | Terraform for Google Cloud: Artifact Registry, Secret Manager, two Cloud Run services (backend API, frontend nginx). |
 | `cloudbuild/image.yaml` | Cloud Build config used by `deploy.sh` to build and push each image. |
-| `../.github/workflows/ci.yml` | CI: backend ruff + pytest (with MongoDB and Redis services), frontend lint/build/tests, production image builds, Terraform fmt/validate. |
+| `cloudbuild/ci.yaml` | CI on Google Cloud Build: backend ruff + pytest, frontend lint/build/tests, Terraform fmt/validate. Run with `gcloud builds submit . --config infra/cloudbuild/ci.yaml`. |
+| `../scripts/check.sh` | The same checks locally, before pushing. |
 
 Local development still uses `docker-compose.yml` at the repository root.
 
@@ -53,3 +54,7 @@ To redeploy after a code change, run `./deploy.sh` again. Images are tagged with
 - **Background monitor.** Cloud Run throttles CPU between requests, so the background loop is off. Use "Investigate now", or call `POST /api/v1/investigations/run` from Cloud Scheduler.
 - **Ollama.** Ollama is local-only. In the cloud, use `llm_provider = "groq"` or `mock`.
 - **State.** Terraform state is local. Use the commented GCS backend in `versions.tf` for shared state.
+
+## Why not GitHub Actions
+
+GitHub Actions is not available on this account, so CI runs on Google Cloud Build (`cloudbuild/ci.yaml`) or locally (`scripts/check.sh`). The repository is still hosted on GitHub.

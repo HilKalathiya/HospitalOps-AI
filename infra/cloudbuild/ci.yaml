@@ -1,0 +1,37 @@
+# CI on Google Cloud Build (replaces GitHub Actions, which is unavailable on this account).
+# Run from the repo root:
+#   gcloud builds submit . --config infra/cloudbuild/ci.yaml
+# Cloud Build's free tier covers small projects; check current GCP pricing.
+steps:
+  # Backend: lint + tests (integration tests skip cleanly without MongoDB).
+  - id: backend
+    name: python:3.11-slim
+    dir: backend
+    entrypoint: bash
+    env: ["LLM_PROVIDER=mock"]
+    args:
+      - -c
+      - |
+        pip install -q --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt &&
+        ruff check app tests scripts &&
+        pytest -q -p no:warnings
+
+  # Frontend: lint, typecheck + build, tests.
+  - id: frontend
+    name: node:20
+    dir: frontend
+    entrypoint: bash
+    waitFor: ["-"]
+    args: ["-c", "npm ci && npm run lint && npm run build && npm test"]
+
+  # Terraform: format and validate (no cloud credentials needed).
+  - id: terraform
+    name: hashicorp/terraform:1.9
+    dir: infra/terraform/gcp
+    entrypoint: sh
+    waitFor: ["-"]
+    args: ["-c", "terraform fmt -check -recursive && terraform init -backend=false -input=false && terraform validate"]
+
+timeout: 2400s
+options:
+  machineType: E2_HIGHCPU_8

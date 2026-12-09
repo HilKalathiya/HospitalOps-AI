@@ -238,7 +238,7 @@ For full persistent rules, operational guidelines, and live task tracking across
 | — | Synthetic SOP knowledge seed + offline retrieval fix | ✅ Complete |
 | 7 | AI Command Center: situation report, reasons, why/what-if shortcuts, approve or reject from the dashboard | ✅ Complete |
 | 8.4 | Production Docker images (non-root backend, nginx frontend with /api proxy) | ✅ Complete |
-| 8.5 | CI/CD: GitHub Actions (lint, tests, image builds, Terraform validate) | ✅ Written |
+| 8.5 | CI: Google Cloud Build config + local check script (GitHub Actions not used) | ✅ Written |
 | 8.6 | GCP Cloud Run deployment in Terraform | ✅ Written, not yet applied |
 
 ---
