@@ -226,11 +226,8 @@ class AgentResponseGenerator:
                 answer = (
                     f"Operational Implications Summary:\n\n"
                     f"Multi-turn synthesis across session context:\n{points_str}\n\n"
-                    "Key Operational Implications:\n"
-                    "1. Bed Occupancy & Forecast Trend: Current ICU census projections hover near escalation limits (~85 beds).\n"
-                    "2. Surge Stress Sensitivity: A 15% admission surge would trigger a peak deficit of ~15 beds over 4 shortage days.\n"
-                    "3. Strategic Mitigation: Cross-departmental surge beds and critical equipment pooling should be mobilized in advance.\n\n"
-                    "Conclusion: Proactive resource buffer activation is recommended under administrative oversight."
+                    "No new data was fetched for this summary. It only restates the findings above; "
+                    "ask for current status, a forecast or a scenario to refresh the numbers."
                 )
                 return GroundedResponseResult(
                     answer=answer,

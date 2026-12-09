@@ -28,17 +28,29 @@ export function RichText({ text }: { text: string }) {
   return (
     <div className="space-y-3 text-[14px] leading-relaxed text-fg-2">
       {blocks.map((b, i) => {
-        const lines = b.split('\n')
-        if (lines.every((l) => /^\s*[-*•]\s+/.test(l))) {
-          return (
-            <ul key={i} className="space-y-1">
-              {lines.map((l, j) => (
-                <li key={j} className="flex gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" /><span>{inline(l.replace(/^\s*[-*•]\s+/, ''))}</span></li>
-              ))}
-            </ul>
-          )
+        // Group consecutive bullet lines into lists; other lines become paragraphs.
+        const groups: { list: boolean; lines: string[] }[] = []
+        for (const line of b.split('\n')) {
+          const isBullet = /^\s*[-*•]\s+/.test(line)
+          const last = groups[groups.length - 1]
+          if (last && last.list === isBullet) last.lines.push(line)
+          else groups.push({ list: isBullet, lines: [line] })
         }
-        return <p key={i} className="whitespace-pre-line">{inline(b)}</p>
+        return (
+          <div key={i} className="space-y-1.5">
+            {groups.map((g, j) =>
+              g.list ? (
+                <ul key={j} className="space-y-1">
+                  {g.lines.map((l, k) => (
+                    <li key={k} className="flex gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" /><span>{inline(l.replace(/^\s*[-*•]\s+/, ''))}</span></li>
+                  ))}
+                </ul>
+              ) : (
+                <p key={j} className="whitespace-pre-line">{inline(g.lines.join('\n'))}</p>
+              ),
+            )}
+          </div>
+        )
       })}
     </div>
   )

@@ -6,6 +6,13 @@ from app.agents.tools.knowledge_tools import (
     AnswerFromHospitalKnowledgeTool,
     SearchHospitalKnowledgeTool,
 )
+from app.agents.tools.operations_tools import (
+    GetDepartmentStatusTool,
+    GetHospitalForecastTool,
+    GetHospitalStatusTool,
+    GetResourceInventoryTool,
+    RunWhatIfScenarioTool,
+)
 from app.agents.tools.optimization_tools import GetOptimizationExplanationTool
 from app.agents.tools.simulation_tools import GetSimulationResultTool
 
@@ -18,4 +25,9 @@ __all__ = [
     "GetExistingForecastTool",
     "GetSimulationResultTool",
     "GetOptimizationExplanationTool",
+    "GetHospitalStatusTool",
+    "GetDepartmentStatusTool",
+    "GetHospitalForecastTool",
+    "RunWhatIfScenarioTool",
+    "GetResourceInventoryTool",
 ]

@@ -128,6 +128,7 @@ class ProvenanceCategory(str, Enum):
     FORECAST = "FORECAST"
     SIMULATION = "SIMULATION"
     OPTIMIZATION = "OPTIMIZATION"
+    OBSERVED_DATA = "OBSERVED_DATA"
 
 
 class ProvenanceItem(HospitalOpsBaseModel):

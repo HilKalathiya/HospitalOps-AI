@@ -372,6 +372,7 @@ def get_agent_runtime(
     simulation_service: Annotated[SimulationService, Depends(get_simulation_service)],
     optimization_service: Annotated[OptimizationService, Depends(get_optimization_service)],
     trace_repo: Annotated[Any, Depends(get_optional_agent_trace_repository)] = None,
+    db: Annotated[AsyncIOMotorDatabase | None, Depends(get_optional_database)] = None,  # type: ignore[type-arg]
 ):
     from app.agents import AgentRegistry, AgentRuntime, ToolRegistry
     from app.agents.multi_agent.aggregator import MultiAgentAggregator
@@ -400,6 +401,24 @@ def get_agent_runtime(
     tool_registry.register(GetExistingForecastTool(forecast_service))
     tool_registry.register(GetSimulationResultTool(simulation_service))
     tool_registry.register(GetOptimizationExplanationTool(optimization_service))
+    if db is not None:
+        # Live hospital tools: read this hospital's beds, admissions and resources.
+        from app.agents.tools import (
+            GetDepartmentStatusTool,
+            GetHospitalForecastTool,
+            GetHospitalStatusTool,
+            GetResourceInventoryTool,
+            RunWhatIfScenarioTool,
+        )
+        from app.services.analytics import AnalyticsService
+        from app.services.operational_forecast import OperationalForecastService
+
+        analytics = AnalyticsService(db)
+        tool_registry.register(GetHospitalStatusTool(analytics))
+        tool_registry.register(GetDepartmentStatusTool(analytics))
+        tool_registry.register(GetHospitalForecastTool(OperationalForecastService(analytics)))
+        tool_registry.register(RunWhatIfScenarioTool(simulation_service))
+        tool_registry.register(GetResourceInventoryTool(db))
 
     agent_registry = AgentRegistry(tool_registry)
     provider = create_default_llm_provider(get_settings())

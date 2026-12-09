@@ -29,6 +29,7 @@ from app.agents.multi_agent.contracts import (
     SpecialistId,
 )
 from app.agents.tools.base import AgentTool
+from app.agents.tools.operations_tools import LIVE_TOOL_NAMES, plan_operations_calls
 from app.knowledge.generation.provider import LLMMessage, LLMProvider, MockLLMProvider
 
 logger = logging.getLogger(__name__)
@@ -96,6 +97,12 @@ class AgentPlanner:
         self.provider = provider
         self.tools = {t.name: t for t in tools}
         self.tools_list = tools
+
+    def _live_operations_calls(self, task: str, tool_names: set[str]) -> list[tuple[str, dict[str, Any], str]]:
+        """Live-data tool calls for an operational question, limited to registered tools."""
+        if not LIVE_TOOL_NAMES & tool_names:
+            return []
+        return [c for c in plan_operations_calls(task) if c[0] in tool_names]
 
     def _render_tool_specs(self) -> str:
         specs = []
@@ -194,6 +201,19 @@ class AgentPlanner:
                 required_evidence=[],
                 candidate_tool_ids=[],
                 expected_result="Standard out-of-scope advisory response.",
+            )
+
+        # Live hospital operations: status, ICU, beds, resources, forecasts, what-if
+        ops_calls = self._live_operations_calls(task, tool_names)
+        if ops_calls:
+            return AgentTaskPlan(
+                objective=f"Answer from live hospital data: {task[:80]}",
+                task_type="OPERATIONS",
+                requires_tools=True,
+                reasoning_summary="Read this hospital's live census, forecasts, resources or run a what-if from today's occupancy.",
+                required_evidence=[c[2] for c in ops_calls],
+                candidate_tool_ids=[c[0] for c in ops_calls],
+                expected_result="Answer grounded in live operational data.",
             )
 
         # Multi-turn summary of operational implications
@@ -476,6 +496,28 @@ class AgentPlanner:
                 limitations=["Task unsupported by registered tool catalog"],
             )
 
+        # Live hospital operations questions: call each live tool once, then answer from their output.
+        ops_calls = self._live_operations_calls(task, set(self.tools))
+        if ops_calls:
+            for tool_name, args, reason in ops_calls:
+                if tool_name not in called_tools:
+                    return PlannerDecision(
+                        decision="CALL_TOOL", tool_name=tool_name, arguments=args, reason=reason
+                    )
+            sections = [
+                s_["output_summary"]
+                for s_ in execution_history
+                if s_.get("tool_name") in LIVE_TOOL_NAMES and s_.get("output_summary")
+            ]
+            return PlannerDecision(
+                decision="FINAL_ANSWER",
+                answer="\n\n".join(sections) if sections else "The live data tools returned nothing for this question.",
+                limitations=[
+                    "Figures are read from the live bed, admission and resource records at the time of the question.",
+                    "Forecast and scenario numbers are model estimates; check them before acting.",
+                ],
+            )
+
         # Multi-turn summary of operational implications
         if any(
             w in task_lower
@@ -489,11 +531,8 @@ class AgentPlanner:
                 decision="FINAL_ANSWER",
                 answer=(
                     "Operational Implications Summary:\n\n"
-                    "1. Demand Stability: Current ICU occupancy forecasts remain near 85 beds, approaching baseline limits.\n"
-                    "2. Surge Sensitivity: A 15% admission surge scenario triggers temporary bed deficits (peak deficit of ~15 beds over 4 shortage days).\n"
-                    "3. Resource Recommendations: Cross-departmental surge beds and movable equipment allocations should be pre-approved "
-                    "to prevent bottlenecks during acute surge windows.\n\n"
-                    "Conclusion: Escalation readiness protocols should be placed on standby with administrative oversight."
+                    "This summary restates findings from earlier in the conversation; no new data was fetched. "
+                    "Ask for current status, a forecast or a scenario to get fresh numbers."
                 ),
                 limitations=[
                     "Multi-turn synthesis across conversational session findings.",
@@ -524,16 +563,14 @@ class AgentPlanner:
                     for s in execution_history
                     if "forecast" in s.get("tool_name", "")
                 ),
-                "Projected ICU demand: 85 beds.",
+                "No forecast output was returned.",
             )
             return PlannerDecision(
                 decision="FINAL_ANSWER",
                 answer=(
                     f"Forecast Comparison Synthesis:\n\n"
-                    f"1. Previous Session Forecast Baseline: 80-85 projected ICU beds.\n"
-                    f"2. Current Verified Forecast:\n{forecast_summary}\n\n"
-                    f"Comparison Analysis: The updated demand trajectory remains within normal variance of the earlier projection (~85 beds). "
-                    f"Escalation buffers should be monitored if census trends toward the 92-bed upper confidence bound."
+                    f"Current forecast:\n{forecast_summary}\n\n"
+                    f"Compare these values with the forecast quoted earlier in this conversation."
                 ),
                 limitations=[
                     "Comparison synthesized from historical session context and active statistical forecast model.",
@@ -768,6 +805,7 @@ class AgentPlanner:
             "UNSUPPORTED",
             "GENERAL",
             "SUMMARY",
+            "OPERATIONS",
         ):
             return DelegationDecision(
                 should_delegate=False,

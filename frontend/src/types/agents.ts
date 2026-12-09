@@ -25,7 +25,7 @@ export type StopReason =
   | 'PROVIDER_UNAVAILABLE'
   | 'TOOL_FAILURE'
 
-export type ProvenanceCategory = 'KNOWLEDGE' | 'FORECAST' | 'SIMULATION' | 'OPTIMIZATION'
+export type ProvenanceCategory = 'KNOWLEDGE' | 'FORECAST' | 'SIMULATION' | 'OPTIMIZATION' | 'OBSERVED_DATA'
 
 export type OrchestrationState =
   | 'PENDING'
