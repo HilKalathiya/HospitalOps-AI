@@ -59,7 +59,7 @@ async def list_beds(
     current_user: Annotated[UserDocument, Depends(require_permission("beds.read"))],
     service: Annotated[BedService, Depends(get_bed_service)],
     page: int = Query(1, ge=1, description="Page number"),
-    page_size: int = Query(20, ge=1, le=100, description="Items per page"),
+    page_size: int = Query(20, ge=1, le=500, description="Items per page"),
     department_id: str | None = Query(None, description="Filter by department"),
     bed_status: BedStatus | None = Query(None, alias="status", description="Filter by status"),
     bed_type: BedType | None = Query(None, description="Filter by type"),

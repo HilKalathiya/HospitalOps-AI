@@ -567,7 +567,25 @@ class OptimizationService:
         max_surge = 25
         rationale = ""
 
-        if scenario_type in (ScenarioType.ADMISSION_SURGE, "ADMISSION_SURGE"):
+        sim_dept = sim_doc.parameters.department_id
+        projections = list(getattr(sim_doc.outcome, "projections", None) or [])
+        if scenario_type in (ScenarioType.ADMISSION_SURGE, "ADMISSION_SURGE") and sim_dept and projections:
+            # Use the simulated demand itself for the simulated department:
+            # prospective load = occupancy% x simulated capacity.
+            summary = sim_doc.baseline_summary
+            base_beds = summary.get("total_beds", 0) if isinstance(summary, dict) else summary.total_beds
+            sim_capacity = max(1, int(base_beds) + sim_doc.parameters.capacity_delta_beds)
+            series = [round(p.projected_occupancy_pct / 100.0 * sim_capacity, 1) for p in projections]
+            for dept in default_depts:
+                if dept.department_id == sim_dept:
+                    dept.demand_series = (series + [series[-1]] * horizon)[:horizon]
+            rationale = (
+                f"{sim_dept} demand taken from the simulated trajectory "
+                f"(admissions {sim_doc.parameters.admission_surge_pct:+.0f}%, "
+                f"discharges {getattr(sim_doc.parameters, 'discharge_change_pct', 0.0):+.0f}%); "
+                "other departments use their census forecast."
+            )
+        elif scenario_type in (ScenarioType.ADMISSION_SURGE, "ADMISSION_SURGE"):
             surge_pct = sim_doc.parameters.admission_surge_pct
             multiplier = 1.0 + (surge_pct / 100.0)
             for dept in default_depts:

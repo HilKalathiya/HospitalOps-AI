@@ -56,3 +56,14 @@ class UserRepository(BaseRepository):
         await self.collection.update_one(
             {"user_id": user_id}, {"$set": {"last_login_at": last_login_at}}
         )
+
+    async def list_users(self) -> list[UserDocument]:
+        """Return every user, sorted by name."""
+        cursor = self.collection.find({}).sort("name", ASCENDING)
+        return [UserDocument(**doc) async for doc in cursor]
+
+    async def update_fields(self, user_id: str, fields: dict) -> UserDocument | None:  # type: ignore[type-arg]
+        """Set the given fields on a user and return the updated document."""
+        if fields:
+            await self.collection.update_one({"user_id": user_id}, {"$set": fields})
+        return await self.find_by_user_id(user_id)

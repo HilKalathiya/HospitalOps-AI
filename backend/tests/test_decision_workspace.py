@@ -347,3 +347,23 @@ def test_api_decision_rbac_forbidden_for_doctor(clean_services):
         assert resp.status_code == 403
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_prepare_from_department_surge_uses_simulated_trajectory(clean_services):
+    """A department-scoped surge feeds the simulated load (occupancy% x capacity) to the optimizer.
+
+    Regression: baseline_summary is stored as a plain dict, not an object.
+    """
+    service = clean_services
+    sim_doc = _create_mock_simulation(simulation_id="SIM-ICU-DEPT", surge_pct=30.0, capacity_delta=4, horizon_days=5)
+    sim_doc.parameters.department_id = "DEPT-ICU"
+    SimulationService._session_runs[sim_doc.simulation_id] = sim_doc
+
+    preview = await service.prepare_optimization_from_simulation("SIM-ICU-DEPT")
+
+    icu = next(d for d in preview.parameters.department_demands if d.department_id == "DEPT-ICU")
+    # step 1: 92% of (60 beds + 4 added) = 58.88 -> 58.9
+    assert icu.demand_series[0] == 58.9
+    assert len(icu.demand_series) == preview.parameters.horizon
+    assert "simulated trajectory" in preview.demand_derivation_rationale

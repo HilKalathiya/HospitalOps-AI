@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from typing import Any
 
 import chromadb
@@ -28,6 +29,26 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_COLLECTION_NAME = "hospitalops_knowledge"
 
+# One PersistentClient per directory for the whole process. Chroma's client is
+# not safe to construct concurrently: two requests building it at the same time
+# (FastAPI runs sync dependencies in a thread pool) crash with KeyError /
+# AttributeError inside chromadb's shared system cache.
+_CLIENTS: dict[str, Any] = {}
+_CLIENTS_LOCK = threading.Lock()
+
+
+def _get_client(path: str) -> Any:
+    key = os.path.abspath(path)
+    with _CLIENTS_LOCK:
+        client = _CLIENTS.get(key)
+        if client is None:
+            client = chromadb.PersistentClient(
+                path=key,
+                settings=ChromaSettings(anonymized_telemetry=False, is_persistent=True),
+            )
+            _CLIENTS[key] = client
+        return client
+
 
 class ChromaVectorStore(VectorStore):
     """Persistent ChromaDB vector store implementation."""
@@ -44,10 +65,7 @@ class ChromaVectorStore(VectorStore):
         self._embedding_space_id = embedding_space_id
         os.makedirs(self.persist_directory, exist_ok=True)
 
-        self._client = chromadb.PersistentClient(
-            path=self.persist_directory,
-            settings=ChromaSettings(anonymized_telemetry=False, is_persistent=True),
-        )
+        self._client = _get_client(self.persist_directory)
 
         # Build collection metadata
         col_meta: dict[str, Any] = {"hnsw:space": "cosine"}
