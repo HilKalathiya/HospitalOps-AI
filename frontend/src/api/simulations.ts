@@ -9,7 +9,8 @@ export interface SimulationParameters {
   department_id?: string | null
   admission_surge_pct?: number
   capacity_delta_beds?: number
-  avg_los_days?: number
+  discharge_change_pct?: number
+  avg_los_days?: number | null
   resource_type?: string | null
   resource_ratio_per_bed?: number | null
   resource_availability_delta?: number
@@ -40,6 +41,7 @@ export interface SimulationOutcome {
   peak_bed_deficit: number
   days_in_shortage: number
   total_unmet_admissions: number
+  first_breach_date?: string | null
   bottleneck_resource?: string | null
   peak_resource_deficit?: number | null
   shortage_periods: ShortagePeriod[]

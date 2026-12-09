@@ -5,7 +5,7 @@
  * stage-by-stage pipeline telemetry, vector chunk inspection, and version control.
  */
 
-import { apiClient } from './client'
+import { apiClient, getAccessToken } from './client'
 
 export type DocumentCategory =
   | 'POLICY'
@@ -457,7 +457,7 @@ export const knowledgeApi = {
 
   uploadDocument: async (formData: FormData): Promise<DocumentUploadResponse> => {
     // Note: formData requires multipart/form-data without setting application/json Content-Type
-    const token = (apiClient as unknown as { _accessToken?: string })._accessToken
+    const token = getAccessToken()
     const baseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1'
     const headers: Record<string, string> = {}
     if (token) {

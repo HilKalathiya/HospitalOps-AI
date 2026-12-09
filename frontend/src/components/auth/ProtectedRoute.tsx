@@ -1,57 +1,29 @@
-import React from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Loader2, ShieldAlert } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 
-interface ProtectedRouteProps {
-  requiredPermission?: string
-  requiredRole?: string
-}
-
-export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
-  requiredPermission,
-  requiredRole,
-}) => {
-  const { isAuthenticated, isLoading, user, hasPermission } = useAuth()
+export function ProtectedRoute({ requiredPermission }: { requiredPermission?: string }) {
+  const { isAuthenticated, isLoading, hasPermission } = useAuth()
   const location = useLocation()
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--color-bg-primary)' }}>
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-8 h-8 border-4 border-t-blue-500 rounded-full animate-spin" style={{ borderColor: 'var(--color-border)', borderTopColor: 'var(--color-accent-primary)' }}></div>
-          <p style={{ color: 'var(--color-text-secondary)' }}>Loading session...</p>
-        </div>
+      <div className="grid min-h-screen place-items-center text-fg-3">
+        <div className="flex items-center gap-3 text-[13.5px]"><Loader2 className="h-5 w-5 animate-spin text-brand" /> Restoring your session…</div>
       </div>
     )
   }
-
-  if (!isAuthenticated) {
-    // Redirect to login page but save the attempted URL
-    return <Navigate to="/login" state={{ from: location }} replace />
-  }
-
-  if (requiredRole && user?.role !== requiredRole) {
-    // Optionally redirect to a specific "Unauthorized" page or return a simple message
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4 text-center" style={{ background: 'var(--color-bg-primary)' }}>
-        <div className="rounded-xl border p-8 max-w-md w-full" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
-          <h2 className="text-xl font-bold mb-2 text-red-500">Access Denied</h2>
-          <p style={{ color: 'var(--color-text-secondary)' }}>You do not have the required role ({requiredRole}) to view this page.</p>
-        </div>
-      </div>
-    )
-  }
-
+  if (!isAuthenticated) return <Navigate to="/login" state={{ from: location }} replace />
   if (requiredPermission && !hasPermission(requiredPermission)) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 text-center" style={{ background: 'var(--color-bg-primary)' }}>
-        <div className="rounded-xl border p-8 max-w-md w-full" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
-          <h2 className="text-xl font-bold mb-2 text-red-500">Permission Denied</h2>
-          <p style={{ color: 'var(--color-text-secondary)' }}>You do not have the required permission ({requiredPermission}) to perform this action.</p>
+      <div className="grid place-items-center py-24 text-center">
+        <div className="card card-pad max-w-md">
+          <ShieldAlert className="mx-auto h-8 w-8 text-risk-high" />
+          <h2 className="mt-3 text-[17px] font-semibold">You do not have access to this page</h2>
+          <p className="mt-1 text-[13.5px] text-fg-3">It needs the “{requiredPermission}” permission. Ask an administrator to change your role.</p>
         </div>
       </div>
     )
   }
-
   return <Outlet />
 }

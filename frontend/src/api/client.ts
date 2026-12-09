@@ -40,6 +40,10 @@ export function setAccessToken(token: string | null) {
   _accessToken = token
 }
 
+export function getAccessToken(): string | null {
+  return _accessToken
+}
+
 /**
  * Base request function. All API calls should go through this.
  */

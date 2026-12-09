@@ -1,74 +1,81 @@
-import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { ProtectedRoute } from './components/auth/ProtectedRoute'
-import { Login } from './pages/Login'
-import { DashboardShell } from './components/layout/DashboardShell'
-import { Dashboard } from './pages/Dashboard/Dashboard'
-import { CapacityForecasts } from './pages/Forecasts/CapacityForecasts'
-import { ScenarioComparison } from './pages/Simulations/ScenarioComparison'
-import { ModelEvaluation } from './pages/Evaluation/ModelEvaluation'
-import { DatasetCatalog } from './pages/Datasets/DatasetCatalog'
-import { BedsPage } from './pages/Operations/BedsPage'
-import { ResourcesPage } from './pages/Operations/ResourcesPage'
-import { PatientsPage } from './pages/Operations/PatientsPage'
-import { OptimizationReview } from './pages/Operations/OptimizationReview'
-import { DecisionWorkspace } from './pages/Decision/DecisionWorkspace'
-import { KnowledgeBase } from './pages/Knowledge/KnowledgeBase'
-import { KnowledgeAssistant } from './pages/Knowledge/KnowledgeAssistant'
-import { AgentWorkbench } from './pages/Agents/AgentWorkbench'
-import { MultiAgentTransparencyWorkspace } from './pages/Agents/MultiAgentTransparencyWorkspace'
-import { UsersPage } from './pages/Administration/UsersPage'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
+import { AppShell } from './layout/AppShell'
+import { Login } from './pages/Login'
+import { Skeleton } from './ui/primitives'
 
-function App() {
+const HospitalDashboard = lazy(() => import('./pages/HospitalDashboard'))
+const Departments = lazy(() => import('./pages/Departments'))
+const DepartmentDetail = lazy(() => import('./pages/Departments').then((m) => ({ default: m.DepartmentDetail })))
+const BedBoard = lazy(() => import('./pages/BedBoard'))
+const Admissions = lazy(() => import('./pages/Admissions'))
+const Resources = lazy(() => import('./pages/Resources'))
+const Forecasts = lazy(() => import('./pages/Forecasts'))
+const Scenarios = lazy(() => import('./pages/Scenarios'))
+const Copilot = lazy(() => import('./pages/Copilot'))
+const Knowledge = lazy(() => import('./pages/Knowledge'))
+const Models = lazy(() => import('./pages/Models'))
+const Users = lazy(() => import('./pages/Users'))
+
+function PageFallback() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-10 w-72" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>
+      <Skeleton className="h-80" />
+    </div>
+  )
+}
+
+/** Old URLs from the first UI keep working. */
+const LEGACY_REDIRECTS: [string, string][] = [
+  ['/dashboard', '/'],
+  ['/operations', '/'],
+  ['/operations/beds', '/beds'],
+  ['/operations/resources', '/resources'],
+  ['/operations/patients', '/patients'],
+  ['/operations/admissions', '/patients'],
+  ['/operations/optimization', '/scenarios'],
+  ['/simulations', '/scenarios'],
+  ['/decision', '/scenarios'],
+  ['/optimizations', '/scenarios'],
+  ['/evaluation', '/models'],
+  ['/datasets', '/models'],
+  ['/agents', '/copilot'],
+  ['/knowledge/assistant', '/knowledge'],
+  ['/administration/users', '/admin/users'],
+]
+
+export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
           <Routes>
-            {/* Public Routes */}
             <Route path="/login" element={<Login />} />
-
-            {/* Protected Workspace & Operations Routes */}
             <Route element={<ProtectedRoute />}>
-              <Route element={<DashboardShell />}>
-                <Route path="/" element={<Navigate to="/dashboard" replace />} />
-                <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/forecasts" element={<CapacityForecasts />} />
-                <Route path="/decision" element={<DecisionWorkspace />} />
-                <Route path="/decision-workspace" element={<Navigate to="/decision" replace />} />
-                <Route path="/simulations" element={<ScenarioComparison />} />
-                <Route path="/optimizations" element={<OptimizationReview />} />
-                <Route path="/evaluation" element={<ModelEvaluation />} />
-                <Route path="/datasets" element={<DatasetCatalog />} />
-                <Route path="/knowledge" element={<KnowledgeBase />} />
-                <Route path="/knowledge/assistant" element={<KnowledgeAssistant />} />
-                <Route path="/knowledge-assistant" element={<Navigate to="/knowledge/assistant" replace />} />
-                <Route path="/knowledge-base" element={<Navigate to="/knowledge" replace />} />
-                <Route path="/agents" element={<AgentWorkbench />} />
-                <Route path="/agent" element={<Navigate to="/agents" replace />} />
-                <Route path="/agents/transparency" element={<MultiAgentTransparencyWorkspace />} />
-                <Route path="/agents/multi-agent" element={<Navigate to="/agents/transparency" replace />} />
-                <Route path="/agent/multi-agent" element={<Navigate to="/agents/transparency" replace />} />
-                
-                {/* Operations Routes */}
-                <Route path="/operations/beds" element={<BedsPage />} />
-                <Route path="/operations/resources" element={<ResourcesPage />} />
-                <Route path="/operations/optimization" element={<OptimizationReview />} />
-                <Route path="/operations/patients" element={<PatientsPage />} />
-                <Route path="/operations/admissions" element={<PatientsPage />} />
-                
-                {/* Legacy/Redirect Routes */}
-                <Route path="/analytics/historical" element={<Navigate to="/datasets" replace />} />
-                <Route path="/analytics/*" element={<Navigate to="/evaluation" replace />} />
-                <Route path="/operations" element={<Navigate to="/operations/beds" replace />} />
-
-                {/* Administration Routes */}
-                <Route path="/administration/users" element={<UsersPage />} />
-                <Route path="/administration/*" element={<Navigate to="/administration/users" replace />} />
-
-                {/* Catch-all */}
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              <Route element={<AppShell />}>
+                <Route element={<Suspense fallback={<PageFallback />}><ProtectedRoute requiredPermission="hospital.read" /></Suspense>}>
+                  <Route index element={<HospitalDashboard />} />
+                  <Route path="departments" element={<Departments />} />
+                  <Route path="departments/:id" element={<DepartmentDetail />} />
+                  <Route path="beds" element={<BedBoard />} />
+                  <Route path="patients" element={<Admissions />} />
+                  <Route path="resources" element={<Resources />} />
+                  <Route path="forecasts" element={<Forecasts />} />
+                  <Route path="scenarios" element={<Scenarios />} />
+                  <Route path="copilot" element={<Copilot />} />
+                  <Route path="knowledge" element={<Knowledge />} />
+                  <Route path="models" element={<Models />} />
+                </Route>
+                <Route element={<Suspense fallback={<PageFallback />}><ProtectedRoute requiredPermission="users.read" /></Suspense>}>
+                  <Route path="admin/users" element={<Users />} />
+                </Route>
+                {LEGACY_REDIRECTS.map(([from, to]) => <Route key={from} path={from} element={<Navigate to={to} replace />} />)}
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Route>
           </Routes>
@@ -77,5 +84,3 @@ function App() {
     </ErrorBoundary>
   )
 }
-
-export default App

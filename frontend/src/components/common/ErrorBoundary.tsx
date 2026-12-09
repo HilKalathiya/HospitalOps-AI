@@ -31,20 +31,13 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center p-6 bg-[#F5F7F5] text-[#192923]">
-          <div className="max-w-md w-full bg-white border border-[#DCE4DE] rounded-xl p-8 shadow-sm text-center">
-            <div className="w-10 h-10 bg-[#F9ECEB] text-[#A83F3D] rounded-lg flex items-center justify-center mx-auto mb-4 font-semibold text-lg border border-[#F9ECEB]">
-              !
-            </div>
-            <h2 className="text-lg font-semibold mb-2 text-[#192923]">Application Error</h2>
-            <p className="text-sm text-[#52635B] mb-6">
-              {this.state.error?.message || 'An unexpected rendering error occurred.'}
-            </p>
-            <button
-              onClick={this.handleReset}
-              className="px-5 py-2.5 bg-[#176B57] hover:bg-[#105544] text-white rounded-lg text-sm font-medium transition-colors"
-            >
-              Reload Application
+        <div className="grid min-h-screen place-items-center p-6">
+          <div className="card card-pad max-w-md text-center">
+            <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl border border-risk-critical/30 bg-risk-critical/10 font-semibold text-risk-critical">!</div>
+            <h2 className="mt-4 text-[17px] font-semibold">Something broke on this page</h2>
+            <p className="mt-1 text-[13.5px] text-fg-3">{this.state.error?.message || 'An unexpected rendering error occurred.'}</p>
+            <button onClick={this.handleReset} className="mt-5 h-10 rounded-lg bg-brand px-4 text-sm font-medium text-canvas">
+              Back to the dashboard
             </button>
           </div>
         </div>

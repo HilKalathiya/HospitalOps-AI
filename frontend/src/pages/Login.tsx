@@ -1,184 +1,108 @@
-import React, { useState } from 'react'
-import { useNavigate, useLocation, Navigate } from 'react-router-dom'
+import { FormEvent, useState } from 'react'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowRight, BedDouble, Bot, LineChart, Lock } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { apiClient } from '../api/client'
-import { BrandMark } from '../components/common/BrandMark'
-import { ArrowRight } from 'lucide-react'
+import { apiClient, ApiClientError } from '../api/client'
+import { Logo } from '../layout/AppShell'
+import { Button, Field } from '../ui/primitives'
 
-export const Login: React.FC = () => {
-  const [email, setEmail] = useState('admin@hospitalops.local')
-  const [password, setPassword] = useState('adminpassword123')
+/** Local demo accounts created by the backend on first start (see app/main.py). */
+const DEMO_ACCOUNTS = [
+  { label: 'Administrator', email: 'admin@hospitalops.local', password: 'adminpassword123' },
+  { label: 'Operations manager', email: 'manager@hospitalops.local', password: 'managerpassword123' },
+  { label: 'Doctor (ER)', email: 'doctor@hospitalops.local', password: 'doctorpassword123' },
+]
+const SHOW_DEMO = import.meta.env.VITE_SHOW_DEMO_ACCOUNTS !== 'false'
+
+const FEATURES = [
+  { icon: BedDouble, title: 'Live bed and ICU status', body: 'Occupancy, risk level and free beds for every department.' },
+  { icon: LineChart, title: 'Backtested forecasts', body: 'Models trained on this hospital and scored before they are shown.' },
+  { icon: Bot, title: 'Copilot with a paper trail', body: 'Every answer lists the tools it ran and the data it used.' },
+]
+
+export function Login() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  
+  const [busy, setBusy] = useState(false)
   const { isAuthenticated, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/'
 
-  const from = location.state?.from?.pathname || '/dashboard'
+  if (isAuthenticated) return <Navigate to={from} replace />
 
-  if (isAuthenticated) {
-    return <Navigate to={from} replace />
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  async function submit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    setIsSubmitting(true)
-
+    setBusy(true)
     try {
-      const response = await apiClient.post<{ access_token: string }>('/auth/login', {
-        email,
-        password,
-      })
-      await login(response.access_token)
+      const res = await apiClient.post<{ access_token: string }>('/auth/login', { email, password })
+      await login(res.access_token)
       navigate(from, { replace: true })
-    } catch (err: unknown) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const apiError = (err as any)?.apiError
-      let errorMsg = 'Invalid email address or password'
-      if (typeof apiError?.detail === 'string') {
-        errorMsg = apiError.detail
-      } else if (Array.isArray(apiError?.detail) && apiError.detail.length > 0) {
-        errorMsg = apiError.detail[0]?.msg || 'Validation failed'
-      } else if (apiError?.message && typeof apiError.message === 'string') {
-        errorMsg = apiError.message
-      }
-      setError(errorMsg)
+    } catch (err) {
+      const detail = err instanceof ApiClientError ? err.apiError?.detail : null
+      setError(typeof detail === 'string' ? detail : err instanceof ApiClientError ? err.message : 'Could not reach the server.')
     } finally {
-      setIsSubmitting(false)
+      setBusy(false)
     }
   }
 
-  const fillCredentials = (userEmail: string, userPass: string) => {
-    setEmail(userEmail)
-    setPassword(userPass)
-    setError(null)
-  }
-
   return (
-    <div 
-      className="min-h-screen flex items-center justify-center p-6 bg-[#171718] text-ink select-none relative"
-      style={{
-        background: 'radial-gradient(ellipse 55% 65% at 50% 45%, rgba(112, 122, 191, 0.09), transparent 75%), #171718'
-      }}
-    >
-      <div className="w-full max-w-[390px] z-10">
-        
-        {/* Brand Header */}
-        <div className="flex items-center justify-center gap-3 mb-7">
-          <BrandMark size={36} className="text-[#e8e9ee]" strokeWidth={2.65} />
-          <div>
-            <div className="text-[14px] font-[650] tracking-[-0.055em] text-[#eeeef1] leading-tight">
-              Hospital<span className="text-accent font-[650]">Ops</span>
-            </div>
-            <div className="text-[8.5px] uppercase tracking-[0.11em] font-[560] text-muted leading-none mt-0.5">
-              Capacity intelligence
-            </div>
+    <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-line p-12 lg:flex">
+        <div className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-brand/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-48 right-0 h-[460px] w-[460px] rounded-full bg-brand-2/10 blur-3xl" />
+        <Logo />
+        <div className="relative max-w-lg">
+          <h1 className="text-[38px] font-semibold leading-tight tracking-tight">See the bed crunch coming, and plan for it.</h1>
+          <p className="mt-4 text-[15px] text-fg-2">Hospital operations in one place: live capacity, forecasts, what-if scenarios and a response planner.</p>
+          <div className="mt-10 space-y-5">
+            {FEATURES.map((f) => (
+              <div key={f.title} className="flex gap-4">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-brand"><f.icon className="h-5 w-5" /></div>
+                <div>
+                  <div className="text-[14.5px] font-medium">{f.title}</div>
+                  <div className="text-[13.5px] text-fg-3">{f.body}</div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
+        <p className="relative text-[12px] text-fg-3">Decision support only. No change is made to hospital systems without a person approving it.</p>
+      </div>
 
-        {/* Login Card */}
-        <div className="border border-white/[0.105] bg-gradient-to-b from-white/[0.025] to-white/[0.008] bg-[#1d1d1f] rounded-[10px] p-6 sm:p-7 shadow-[0_22px_80px_rgba(0,0,0,0.3)]">
-          <h2 className="text-center text-[18px] font-[590] tracking-[-0.045em] text-[#f2f2f3] mb-1">
-            Welcome back
-          </h2>
-          <p className="text-center text-[#888891] text-[11px] leading-relaxed mb-6 max-w-[275px] mx-auto">
-            Sign in to continue to your operations workspace.
-          </p>
-
-          {error && (
-            <div className="mb-4 p-2.5 rounded-[6px] text-[10.5px] bg-bad/[0.08] text-[#ed9199] border border-bad/20">
-              {error}
+      <div className="flex items-center justify-center p-6">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 lg:hidden"><Logo /></div>
+          <h2 className="text-[22px] font-semibold tracking-tight">Sign in</h2>
+          <p className="mt-1 text-[13.5px] text-fg-3">Use your hospital account.</p>
+          <form onSubmit={submit} className="mt-6 space-y-4">
+            <Field label="Email"><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            <Field label="Password"><input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+            {error && <p className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-[13px] text-risk-critical">{error}</p>}
+            <Button type="submit" variant="primary" className="w-full" loading={busy} icon={!busy && <Lock className="h-4 w-4" />}>Continue</Button>
+          </form>
+          {SHOW_DEMO && (
+            <div className="mt-8">
+              <div className="label mb-2">Local demo accounts</div>
+              <div className="space-y-1.5">
+                {DEMO_ACCOUNTS.map((a) => (
+                  <button
+                    key={a.email}
+                    type="button"
+                    onClick={() => { setEmail(a.email); setPassword(a.password); setError(null) }}
+                    className="flex w-full items-center justify-between rounded-lg border border-line bg-surface-2 px-3 py-2 text-left text-[13px] transition hover:border-line-strong"
+                  >
+                    <span><span className="font-medium">{a.label}</span> <span className="text-fg-3">{a.email}</span></span>
+                    <ArrowRight className="h-3.5 w-3.5 text-fg-3" />
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[11.5px] text-fg-3">Fills the form only; you still sign in through the API. Hide with VITE_SHOW_DEMO_ACCOUNTS=false.</p>
             </div>
           )}
-
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div>
-              <label className="block text-[10px] font-[530] text-[#bdbdc4] mb-1.5" htmlFor="login-email">
-                Email address
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                required
-                autoComplete="username"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-[38px] px-3 bg-[#171719] border border-white/[0.13] rounded-[6px] text-ink text-[11px] focus:outline-none focus:border-accent/60 focus:ring-2 focus:ring-accent/10 transition-all placeholder:text-[#66666f]"
-                placeholder="you@organization.org"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-[530] text-[#bdbdc4] mb-1.5" htmlFor="login-password">
-                Password
-              </label>
-              <input
-                id="login-password"
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-[38px] px-3 bg-[#171719] border border-white/[0.13] rounded-[6px] text-ink text-[11px] focus:outline-none focus:border-accent/60 focus:ring-2 focus:ring-accent/10 transition-all placeholder:text-[#66666f]"
-                placeholder="Your password"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full h-[38px] mt-1 bg-gradient-to-b from-[#b0baff] to-[#98a5f8] hover:bg-[#c0c7ff] text-[#14151b] rounded-[6px] text-[11px] font-[620] transition-all disabled:opacity-50 flex items-center justify-center gap-1.5 shadow-[0_2px_9px_rgba(90,103,214,0.18)]"
-            >
-              {isSubmitting ? (
-                'Authenticating...'
-              ) : (
-                <>
-                  <span>Continue</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="h-px bg-line my-4" />
-
-          <p className="text-center text-[#66666e] text-[9px] leading-relaxed mt-4 max-w-[310px] mx-auto">
-            Configured authentication connects to local FastAPI. MIMIC-IV protected records remain local.
-          </p>
         </div>
-
-        {/* Demo Quick-Fill Bar */}
-        <div className="mt-5 text-center">
-          <div className="text-[8.5px] uppercase tracking-[0.085em] text-[#74747c] font-semibold mb-2">
-            Demo Credentials Quick-Fill
-          </div>
-          <div className="flex items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => fillCredentials('admin@hospitalops.local', 'adminpassword123')}
-              className="px-2.5 py-1 bg-white/[0.03] hover:bg-white/[0.06] text-[#b8b8c0] hover:text-ink rounded-[4px] text-[10px] border border-line transition-colors"
-            >
-              Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => fillCredentials('doctor@hospitalops.local', 'doctorpassword123')}
-              className="px-2.5 py-1 bg-white/[0.03] hover:bg-white/[0.06] text-[#b8b8c0] hover:text-ink rounded-[4px] text-[10px] border border-line transition-colors"
-            >
-              Doctor
-            </button>
-            <button
-              type="button"
-              onClick={() => fillCredentials('manager@hospitalops.local', 'managerpassword123')}
-              className="px-2.5 py-1 bg-white/[0.03] hover:bg-white/[0.06] text-[#b8b8c0] hover:text-ink rounded-[4px] text-[10px] border border-line transition-colors"
-            >
-              Manager
-            </button>
-          </div>
-        </div>
-
       </div>
     </div>
   )
