@@ -75,6 +75,12 @@ class Settings(BaseSettings):
     # ── Local Private Datasets ────────────────────────────────────────────────
     mimic_iv_data_dir: str = "../HospitalOps-Private-Data/Mimic IV"
 
+    # ── Monitoring & alerts ───────────────────────────────────────────────────
+    # 0 turns the background monitor off; investigations can still be run on demand.
+    monitoring_interval_minutes: float = 0
+    # Optional Slack/Teams-compatible incoming webhook for new alerts.
+    alert_webhook_url: str | None = None
+
     # ── MLflow Tracking ───────────────────────────────────────────────────────
     mlflow_tracking_enabled: bool = False
     mlflow_tracking_uri: str = "sqlite:///backend/ml/mlflow.db"

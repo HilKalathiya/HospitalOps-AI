@@ -231,6 +231,9 @@ For full persistent rules, operational guidelines, and live task tracking across
 | 6.1 | Event-Driven Architecture & Event System | ✅ Complete |
 | 6.1.1 | Event System Hardening Audit & Reliability Verification | ✅ Complete |
 | 6.2 | Real-Time Event Processing & Operational Rule Engine | ✅ Complete |
+| 6.3 | Monitoring agent → investigation pipeline (forecast, simulate, optimize) | ✅ Complete |
+| 6.4 | Human approval (approve / reject / modify) with audit log | ✅ Complete |
+| 6.5 | Alerts (in-app + optional webhook), Approvals page, alert indicator (30 s polling, no WebSocket yet) | ✅ Complete |
 
 ---
 

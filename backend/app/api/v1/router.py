@@ -16,6 +16,7 @@ from app.api.v1.endpoints import (
     events,
     forecast,
     health,
+    investigations,
     knowledge,
     multi_agent,
     operational_forecast,
@@ -159,4 +160,9 @@ v1_router.include_router(
     users.router,
     prefix="/users",
     tags=["users"],
+)
+
+v1_router.include_router(
+    investigations.router,
+    tags=["monitoring"],
 )

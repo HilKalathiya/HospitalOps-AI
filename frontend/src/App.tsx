@@ -19,6 +19,7 @@ const Copilot = lazy(() => import('./pages/Copilot'))
 const Knowledge = lazy(() => import('./pages/Knowledge'))
 const Models = lazy(() => import('./pages/Models'))
 const Users = lazy(() => import('./pages/Users'))
+const Approvals = lazy(() => import('./pages/Approvals'))
 
 function PageFallback() {
   return (
@@ -47,6 +48,8 @@ const LEGACY_REDIRECTS: [string, string][] = [
   ['/agents', '/copilot'],
   ['/knowledge/assistant', '/knowledge'],
   ['/administration/users', '/admin/users'],
+  ['/alerts', '/approvals'],
+  ['/recommendations', '/approvals'],
 ]
 
 export default function App() {
@@ -70,6 +73,9 @@ export default function App() {
                   <Route path="copilot" element={<Copilot />} />
                   <Route path="knowledge" element={<Knowledge />} />
                   <Route path="models" element={<Models />} />
+                </Route>
+                <Route element={<Suspense fallback={<PageFallback />}><ProtectedRoute requiredPermission="alerts.read" /></Suspense>}>
+                  <Route path="approvals" element={<Approvals />} />
                 </Route>
                 <Route element={<Suspense fallback={<PageFallback />}><ProtectedRoute requiredPermission="users.read" /></Suspense>}>
                   <Route path="admin/users" element={<Users />} />

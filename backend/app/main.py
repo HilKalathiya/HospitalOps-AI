@@ -79,7 +79,24 @@ async def lifespan(app: FastAPI):
             exc,
         )
 
+    monitor_task = None
+    if settings.monitoring_interval_minutes > 0:
+        import asyncio
+
+        from app.services.investigation import monitoring_loop
+
+        try:
+            monitor_task = asyncio.create_task(
+                monitoring_loop(await get_database(), settings.monitoring_interval_minutes, settings.alert_webhook_url)
+            )
+            logger.info("Background monitor every %s min", settings.monitoring_interval_minutes)
+        except Exception as exc:
+            logger.error("Background monitor not started: %s", exc)
+
     yield
+
+    if monitor_task is not None:
+        monitor_task.cancel()
 
     # ── Database & Redis shutdown ─────────────────────────────────────────────
     try:

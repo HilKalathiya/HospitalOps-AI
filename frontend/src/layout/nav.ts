@@ -3,6 +3,7 @@ import {
   BedDouble,
   Bot,
   BookOpenText,
+  ClipboardCheck,
   Boxes,
   Building2,
   FlaskConical,
@@ -31,6 +32,7 @@ export const NAV: NavGroup[] = [
     label: 'Overview',
     items: [
       { to: '/', label: 'Hospital dashboard', icon: Gauge, keywords: 'home kpi analytics trends risk' },
+      { to: '/approvals', label: 'Approvals', icon: ClipboardCheck, permission: 'alerts.read', keywords: 'alerts recommendations investigate monitor audit' },
     ],
   },
   {

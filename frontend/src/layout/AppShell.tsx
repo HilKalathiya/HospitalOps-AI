@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bot, ChevronsLeft, LogOut, Menu, Search, X } from 'lucide-react'
+import { BellRing, Bot, ChevronsLeft, LogOut, Menu, Search, X } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { useAuth } from '../context/AuthContext'
 import { NAV } from './nav'
 import { analyticsApi } from '../api/analytics'
+import { approvalsApi } from '../api/approvals'
 import { useAsync } from '../lib/useAsync'
 import { RiskBadge } from '../ui/primitives'
 import { fmt } from '../lib/format'
@@ -36,6 +37,14 @@ export function AppShell() {
   const location = useLocation()
   const navigate = useNavigate()
   const status = useAsync(() => analyticsApi.overview(), [], 60_000)
+  const canSeeAlerts = hasPermission('alerts.read')
+  const alertFeed = useAsync(() => (canSeeAlerts ? approvalsApi.alerts('OPEN') : Promise.resolve(undefined)), [canSeeAlerts], 30_000)
+  const openAlerts = alertFeed.data?.length
+  const reloadAlerts = alertFeed.reload
+  useEffect(() => {
+    window.addEventListener('hospitalops:alerts-changed', reloadAlerts)
+    return () => window.removeEventListener('hospitalops:alerts-changed', reloadAlerts)
+  }, [reloadAlerts])
 
   useEffect(() => {
     setMobileOpen(false)
@@ -167,6 +176,21 @@ export function AppShell() {
                 <span className="text-fg-2">Hospital</span>
                 <RiskBadge level={status.data.overall_risk} />
                 <span className="num text-fg-3">ICU {fmt.pct(status.data.kpis.icu_occupancy_pct)}</span>
+              </button>
+            )}
+            {openAlerts !== undefined && (
+              <button
+                onClick={() => navigate('/approvals')}
+                className="relative grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface-2/70 text-fg-2 hover:text-fg"
+                title={openAlerts ? `${openAlerts} open alert${openAlerts === 1 ? '' : 's'}` : 'No open alerts'}
+                aria-label="Alerts"
+              >
+                <BellRing className="h-4 w-4" />
+                {openAlerts > 0 && (
+                  <span className="num absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-risk-critical px-1 text-[10px] font-bold text-white">
+                    {openAlerts}
+                  </span>
+                )}
               </button>
             )}
             <button

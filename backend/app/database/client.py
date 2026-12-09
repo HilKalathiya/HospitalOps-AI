@@ -249,6 +249,16 @@ async def init_indexes() -> None:
         ]
     )
 
+    # ── recommendations ───────────────────────────────────────────────────────
+    # recommendation_id: lookup by id. status + created_at: approval queue and dedupe.
+    await db["recommendations"].create_indexes(
+        [
+            IndexModel([("recommendation_id", ASCENDING)], unique=True, name="recommendations_id_unique"),
+            IndexModel([("status", ASCENDING), ("created_at", DESCENDING)], name="recommendations_status_created"),
+            IndexModel([("department_id", ASCENDING), ("status", ASCENDING)], name="recommendations_dept_status"),
+        ]
+    )
+
     # ── users ─────────────────────────────────────────────────────────────────
     # email: authentication lookup.
     # user_id: internal stable identifier.

@@ -105,3 +105,13 @@ test('model lab reads the real benchmark report, not hard-coded numbers', () => 
   const models = fs.readFileSync(path.resolve(root, 'src/pages/Models.tsx'), 'utf8')
   assert.match(models, /forecastApi\.getBenchmarks/)
 })
+
+// ── Approvals: backend MEDIUM maps onto the UI MODERATE band; nav entry is permission-gated ──
+test('approvals severity mapping and nav gating', () => {
+  const { severityLevel } = load('src/api/approvals.ts')
+  assert.equal(severityLevel('MEDIUM'), 'MODERATE')
+  assert.equal(severityLevel('CRITICAL'), 'CRITICAL')
+  const { NAV } = load('src/layout/nav.ts')
+  const item = NAV.flatMap((g) => g.items).find((i) => i.to === '/approvals')
+  assert.equal(item.permission, 'alerts.read')
+})
