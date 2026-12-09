@@ -153,6 +153,7 @@ class KnowledgeAnswerService:
                     "licensed clinician for medical decision-making."
                 ),
                 answer_type=AnswerType.OUT_OF_SCOPE,
+                confidence_assessment="NONE",
                 is_clinical_query=True,
                 clinical_disclaimer=clinical_reason,
                 citations=[],
@@ -192,6 +193,7 @@ class KnowledgeAnswerService:
                     "Context Assembler tab."
                 ),
                 answer_type=AnswerType.INSUFFICIENT_EVIDENCE,
+                confidence_assessment="NONE",
                 citations=[],
                 retrieved_sources=[],
                 retrieval=empty_retrieval,
@@ -237,6 +239,7 @@ class KnowledgeAnswerService:
                 query=request.query,
                 answer="No authorized hospital reference documents matching this inquiry were found in the knowledge base.",
                 answer_type=AnswerType.INSUFFICIENT_EVIDENCE,
+                confidence_assessment="NONE",
                 citations=[],
                 retrieved_sources=[],
                 retrieval=retrieval_summary,
@@ -258,6 +261,7 @@ class KnowledgeAnswerService:
                     "relevance to establish an evidence-grounded answer to your question."
                 ),
                 answer_type=AnswerType.INSUFFICIENT_EVIDENCE,
+                confidence_assessment="NONE",
                 citations=[],
                 retrieved_sources=[],
                 retrieval=retrieval_summary,
@@ -277,6 +281,7 @@ class KnowledgeAnswerService:
                 query=request.query,
                 answer="Failed to retrieve knowledge context.",
                 answer_type=AnswerType.INSUFFICIENT_EVIDENCE,
+                confidence_assessment="NONE",
                 citations=[],
                 retrieved_sources=[],
                 retrieval=retrieval_summary,
@@ -330,6 +335,7 @@ class KnowledgeAnswerService:
             query=request.query,
             answer=answer_text,
             answer_type=answer_type,
+            confidence_assessment=_confidence_for(status),
             citations=verified_citations,
             retrieved_sources=retrieved_sources,
             retrieval=retrieval_summary,
@@ -358,3 +364,12 @@ class KnowledgeAnswerService:
             prompt_version=PROMPT_VERSION,
             retrieval_ready=retrieval_health.is_ready,
         )
+
+
+def _confidence_for(status: AnswerStatus) -> str:
+    """Confidence label that matches the outcome (it used to default to HIGH for every answer)."""
+    if status == AnswerStatus.ANSWERED:
+        return "HIGH"
+    if status in (AnswerStatus.PARTIAL_ANSWER, AnswerStatus.CONFLICTING_EVIDENCE):
+        return "LOW"
+    return "NONE"

@@ -11,7 +11,9 @@ Provides a decoupled interface for language model completion:
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import re
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
@@ -166,17 +168,8 @@ class MockLLMProvider(LLMProvider):
         if self._preset_response is not None:
             return self._preset_response, self._preset_usage, {"mock": True}
 
-        # Default fallback JSON output
-        default_json = (
-            "{\n"
-            '  "answer": "This is a deterministic mock answer grounded in hospital reference policy. [S1]",\n'
-            '  "answer_type": "GROUNDED",\n'
-            '  "insufficient_evidence": false,\n'
-            '  "limitations": [],\n'
-            '  "follow_up_questions": ["What is the escalation timeline?"]\n'
-            "}"
-        )
-        return default_json, self._preset_usage, {"mock": True}
+        # Default: extractive answer from the retrieved context (no model needed).
+        return _extractive_answer(messages), self._preset_usage, {"mock": True, "mode": "extractive"}
 
     async def check_health(self) -> bool:
         return not self._should_fail
@@ -357,3 +350,81 @@ class FallbackLLMProvider(LLMProvider):
             if await p.check_health():
                 return True
         return False
+
+
+# ── Extractive fallback used by the mock (offline / no API key) ────────────────
+
+_SOURCE_HEADER = re.compile(r'^\[(S\d+)\] Document: "?([^"\n(]+?)"? \(v\d+\)(?: \| Section: "([^"]*)")?', re.M)
+_QUESTION = re.compile(r'USER OPERATIONAL QUESTION:\s*"(.+?)"', re.S)
+
+
+def _terms(text: str) -> set[str]:
+    from app.knowledge.embedders.local import _STOPWORDS, _stem
+
+    return {_stem(t) for t in re.findall(r"\b\w+\b", text.lower()) if t not in _STOPWORDS and len(t) > 1}
+
+
+def _overlap(qterms: set[str], line: str) -> float:
+    shared = qterms & _terms(line)
+    return len(shared) + sum(1.0 for t in shared if t.isdigit())  # numbers in the question matter most
+
+
+def _tidy(line: str) -> str:
+    """Make a markdown table row or bold lead-in readable as a sentence."""
+    line = line.replace("**", "")
+    if line.startswith("|") or line.count("|") >= 2:
+        cells = [c.strip() for c in line.strip("|").split("|") if c.strip()]
+        if len(cells) >= 2:
+            return f"{cells[0]}: " + "; ".join(cells[1:])
+    return line
+
+
+def _extractive_answer(messages: list[LLMMessage]) -> str:
+    """Quote the lines of the top-ranked source that share the most words with the question.
+
+    Keeps the RAG page useful without an LLM: it never writes new facts, it only
+    returns text that is already in the cited document.
+    """
+    text = "\n".join(m.content for m in messages if m.role == "user")
+    q = _QUESTION.search(text)
+    question = q.group(1) if q else ""
+    headers = list(_SOURCE_HEADER.finditer(text))
+    if not headers or not question:
+        return json.dumps({
+            "answer": "No reference passages were supplied, so no grounded answer can be given.",
+            "answer_type": "INSUFFICIENT_EVIDENCE",
+            "insufficient_evidence": True,
+            "limitations": ["No context."],
+            "follow_up_questions": [],
+        })
+    qterms = _terms(question)
+    best: tuple[float, str, str, list[str]] | None = None
+    for i, h in enumerate(headers):
+        end = headers[i + 1].start() if i + 1 < len(headers) else len(text)
+        body = text[h.end():end].replace("<reference_content>", "").replace("</reference_content>", "")
+        lines = [ln.strip(" -*") for ln in body.splitlines()]
+        lines = [ln for ln in lines if ln and not ln.startswith(("#", "|---", "INSTRUCTION", "**Hospital", "**Owner", "**Review", "**Applies"))]
+        scored = sorted(((_overlap(qterms, ln), j, _tidy(ln)) for j, ln in enumerate(lines)), key=lambda x: (-x[0], x[1]))
+        top = [x for x in scored[:3] if x[0] > 0]
+        score = sum(x[0] for x in top) - 0.25 * i  # prefer higher-ranked sources on ties
+        if top and (best is None or score > best[0]):
+            picked = [ln for _, _, ln in sorted(top, key=lambda x: x[1])]
+            best = (score, h.group(1), (h.group(2) or "").strip(), picked)
+    if best is None:
+        return json.dumps({
+            "answer": "The retrieved passages do not mention the terms in your question.",
+            "answer_type": "INSUFFICIENT_EVIDENCE",
+            "insufficient_evidence": True,
+            "limitations": ["No overlapping passage found."],
+            "follow_up_questions": [],
+        })
+    _, sid, title, picked = best
+    quoted = " ".join(ln if ln.endswith((".", ":", "|")) else ln + "." for ln in picked)
+    answer = f"From {title.rstrip(':')}: {quoted} [{sid}]"
+    return json.dumps({
+        "answer": answer,
+        "answer_type": "GROUNDED",
+        "insufficient_evidence": False,
+        "limitations": ["Extractive answer (no language model configured): quoted lines from the top source."],
+        "follow_up_questions": [],
+    })

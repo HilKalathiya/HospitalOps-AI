@@ -182,6 +182,12 @@ Both go through one OpenAI-compatible client. The model only plans which tool to
 
 `POST /api/v1/investigations/run` (or **Investigate now** on the Approvals page) scans occupancy, admission trends and forecasts, picks the riskiest department, then runs forecast → simulation → optimizer and stores a PENDING recommendation. A manager approves, rejects or modifies it with a reason; the decision is written to `audit_logs` and the linked alert closes. Set `MONITORING_INTERVAL_MINUTES` to run the scan in the background and `ALERT_WEBHOOK_URL` to post alerts to Slack/Teams.
 
+## Loading the demo SOP documents
+
+`python backend/scripts/seed_knowledge.py` (or `docker compose exec backend python scripts/seed_knowledge.py`) loads six **synthetic** operational SOPs for a fictional hospital from `backend/seed/sop/`: bed escalation, surge activation, discharge planning, equipment allocation, staffing, and AI-recommendation governance. Re-running skips documents that are already loaded. Without an LLM key, answers quote the most relevant lines of the top source; with Groq or Ollama they are written by the model with citations.
+
+If you indexed documents before this version, re-index them (`POST /api/v1/knowledge/documents/{id}/reindex`) because the offline embedder changed (v1.1).
+
 ## Docker Development Commands
 
 ### Start
