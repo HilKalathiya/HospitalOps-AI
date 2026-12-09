@@ -73,7 +73,7 @@ export default function Models() {
     <>
       <PageHeader
         title="Model lab"
-        description="Offline benchmarks of the forecasting pipeline on two public datasets. Models are chosen on the validation split and then scored once on a held-out test split. Failed and skipped runs are listed, not hidden."
+        description="How each forecasting model scored on held-out data."
         actions={report.data && <Badge>{report.data.successful_runs} of {report.data.total_runs_evaluated} runs succeeded</Badge>}
       />
 

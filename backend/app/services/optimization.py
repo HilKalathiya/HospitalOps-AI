@@ -411,11 +411,12 @@ class OptimizationService:
                 audit_entry = AuditLogCreate(
                     actor_type=ActorType.USER,
                     actor_id=user.user_id,
-                    action="optimization.run",
-                    resource_type="optimization_runs",
-                    resource_id=run_id,
-                    department_id=user.department_id,
+                    action="OPTIMIZATION_RUN_EXECUTED",
+                    entity_type="OPTIMIZATION",
+                    entity_id=run_id,
+                    timestamp=datetime.now(tz=UTC),
                     details={
+                        "department_id": user.department_id,
                         "plan_name": request.plan_name,
                         "status": opt_status.value,
                         "objective_value": breakdown.weighted_objective_value
@@ -426,7 +427,7 @@ class OptimizationService:
                 )
                 await self.audit_repo.create_audit_log(audit_entry)
             except Exception as e:
-                logger.debug("Failed to record audit log: %s", e)
+                logger.warning("Failed to record optimization audit log: %s", e)
 
         return OptimizationResponse(
             run_id=run_id,

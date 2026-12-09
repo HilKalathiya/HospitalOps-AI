@@ -89,7 +89,7 @@ def client_doctor(mock_service):
     app.dependency_overrides.clear()
 
 
-def test_api_solve_optimization_plan_success(client_admin):
+def test_api_solve_optimization_plan_success(client_admin, mock_service):
     """Verifies that an authorized admin can solve an optimization plan and receive valid allocations."""
     payload = {
         "plan_name": "Surge Response Plan A",
@@ -137,6 +137,11 @@ def test_api_solve_optimization_plan_success(client_admin):
 
     # Check baseline comparison presence
     assert result["baseline_comparison"] is not None
+
+    # Regression: the audit entry used to fail validation and was silently dropped.
+    mock_service.audit_repo.create_audit_log.assert_awaited_once()
+    entry = mock_service.audit_repo.create_audit_log.await_args.args[0]
+    assert entry.entity_type == "OPTIMIZATION" and entry.entity_id == data["run_id"]
     assert result["baseline_comparison"]["baseline_total_bed_shortage"] > 0
     assert result["baseline_comparison"]["optimized_total_bed_shortage"] == 0.0
     assert result["baseline_comparison"]["shortage_reduction_pct"] == 100.0

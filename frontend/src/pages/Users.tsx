@@ -101,7 +101,7 @@ export default function Users() {
     <>
       <PageHeader
         title="Users & roles"
-        description="Who can sign in and what each role may do. Permissions come from the role; they are enforced by the API, not just hidden in the UI."
+        description="Who can sign in and what each role can do."
         actions={users.data && <Badge>{users.data.filter((u) => u.is_active).length} active of {users.data.length}</Badge>}
       />
       <div className="grid gap-4 xl:grid-cols-[1fr_340px]">

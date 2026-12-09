@@ -550,3 +550,16 @@ class TestTimestampBehaviour:
             message="M",
         )
         assert alert.triggered_at.tzinfo is not None
+
+
+def test_documents_accept_bson_object_id() -> None:
+    """Seed scripts insert BSON ObjectIds; reading them must not 500 (bed board regression)."""
+    from bson import ObjectId
+
+    from app.models.bed import BedDocument
+
+    oid = ObjectId()
+    bed = BedDocument.model_validate(
+        {"_id": oid, "bed_id": "ICU-001", "department_id": "ICU", "bed_type": "ICU", "status": "AVAILABLE", "is_icu": True}
+    )
+    assert bed.id == str(oid)

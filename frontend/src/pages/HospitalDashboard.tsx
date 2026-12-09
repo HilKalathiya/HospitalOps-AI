@@ -24,7 +24,7 @@ export default function HospitalDashboard() {
     <>
       <PageHeader
         title="Hospital dashboard"
-        description="Live bed state and admission activity across every department. All figures come from the operational database."
+        description="Live beds and admissions across the hospital."
         actions={
           <Segmented
             value={days}
@@ -56,9 +56,9 @@ export default function HospitalDashboard() {
               <Stat label="Inpatients" icon={<Users className="h-4 w-4" />} value={fmt.int(k.active_inpatients)} hint={`${fmt.pct(k.hospital_occupancy_pct)} of usable beds`} />
               <Stat label="ICU occupancy" icon={<HeartPulse className="h-4 w-4" />} value={fmt.pct(k.icu_occupancy_pct)} level={riskFromPct(k.icu_occupancy_pct)} hint={`${o!.groups.icu.occupied} of ${o!.groups.icu.usable_beds} beds`} />
               <Stat label="ICU beds free" icon={<BedDouble className="h-4 w-4" />} value={fmt.int(k.icu_available_beds)} level={k.icu_available_beds <= 2 ? 'CRITICAL' : undefined} hint="available now" />
-              <Stat label="Emergency (24h)" icon={<Siren className="h-4 w-4" />} value={fmt.int(k.emergency_admissions_24h)} hint={`of ${k.admissions_24h} admissions`} />
-              <Stat label="Admissions (24h)" icon={<Activity className="h-4 w-4" />} value={fmt.int(k.admissions_24h)} hint="all departments" />
-              <Stat label="Discharges (24h)" icon={<DoorOpen className="h-4 w-4" />} value={fmt.int(k.discharges_24h)} hint={`net ${k.admissions_24h - k.discharges_24h >= 0 ? '+' : ''}${k.admissions_24h - k.discharges_24h}`} />
+              <Stat label="ER, last 24h" icon={<Siren className="h-4 w-4" />} value={fmt.int(k.emergency_admissions_24h)} hint={`of ${k.admissions_24h} admissions`} />
+              <Stat label="Admitted, 24h" icon={<Activity className="h-4 w-4" />} value={fmt.int(k.admissions_24h)} hint="all departments" />
+              <Stat label="Discharged, 24h" icon={<DoorOpen className="h-4 w-4" />} value={fmt.int(k.discharges_24h)} hint={`net ${k.admissions_24h - k.discharges_24h >= 0 ? '+' : ''}${k.admissions_24h - k.discharges_24h}`} />
             </>
           ) : (
             Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[118px] rounded-2xl" />)

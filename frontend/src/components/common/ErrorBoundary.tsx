@@ -36,7 +36,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl border border-risk-critical/30 bg-risk-critical/10 font-semibold text-risk-critical">!</div>
             <h2 className="mt-4 text-[17px] font-semibold">Something broke on this page</h2>
             <p className="mt-1 text-[13.5px] text-fg-3">{this.state.error?.message || 'An unexpected rendering error occurred.'}</p>
-            <button onClick={this.handleReset} className="mt-5 h-10 rounded-lg bg-brand px-4 text-sm font-medium text-canvas">
+            <button onClick={this.handleReset} className="mt-5 h-10 rounded-lg bg-brand px-4 text-sm font-medium text-white">
               Back to the dashboard
             </button>
           </div>

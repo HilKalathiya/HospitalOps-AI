@@ -44,7 +44,7 @@ export function CardHeader({
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success'
 const buttonStyles: Record<ButtonVariant, string> = {
-  primary: 'bg-brand text-canvas hover:bg-brand/90 shadow-glow',
+  primary: 'bg-brand text-white hover:bg-brand/90 shadow-glow',
   secondary: 'border border-line bg-surface-2 text-fg hover:bg-surface-3 hover:border-line-strong',
   ghost: 'text-fg-2 hover:bg-surface-2 hover:text-fg',
   danger: 'border border-risk-critical/40 bg-risk-critical/10 text-risk-critical hover:bg-risk-critical/20',

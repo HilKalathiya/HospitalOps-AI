@@ -148,9 +148,11 @@ export function CommandCenter({ overview }: { overview: HospitalOverview }) {
           ) : !pending.data ? (
             <Skeleton className="h-32" />
           ) : !rec ? (
-            <p className="text-[13px] text-fg-3">
-              No recommendation is waiting. {canDecide ? 'Run an investigation to have the agent check the riskiest department.' : ''}
-            </p>
+            <div className="flex h-[calc(100%-2rem)] min-h-[140px] flex-col items-center justify-center gap-2 text-center">
+              <CheckCircle2 className="h-8 w-8 text-risk-low" />
+              <div className="text-[14px] font-medium text-fg">Nothing waiting</div>
+              <p className="max-w-[260px] text-[12.5px] text-fg-3">{canDecide ? 'Use Investigate now to have the agent check the riskiest department.' : 'No plan needs a decision.'}</p>
+            </div>
           ) : (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">

@@ -23,7 +23,7 @@ export default function Departments() {
   if (overview.error) return <Card><ErrorState error={overview.error} onRetry={overview.reload} /></Card>
   return (
     <>
-      <PageHeader title="Departments" description="Capacity and load for every unit. Select a department for its bed map and current admissions." />
+      <PageHeader title="Departments" description="Capacity and load for every unit." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {overview.data
           ? overview.data.departments.map((d) => (

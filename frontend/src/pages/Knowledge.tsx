@@ -137,7 +137,7 @@ export default function Knowledge() {
     <>
       <PageHeader
         title="Policies & SOPs"
-        description="Search the hospital's own procedures. Answers quote the passages they come from, and say so when the documents do not cover the question."
+        description="Search hospital procedures. Answers cite the passage they come from."
         actions={stats.data && <Badge>{stats.data.total_documents} documents · {fmt.int(stats.data.total_chunks)} passages</Badge>}
       />
       <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
@@ -192,7 +192,7 @@ export default function Knowledge() {
                         </td>
                         <td className="px-2 py-2.5 text-fg-2">{fmt.title(d.category)}</td>
                         <td className="num px-2 py-2.5 text-right text-fg-2">{d.total_chunks}</td>
-                        <td className="px-2 py-2.5 text-right text-fg-3">{fmt.ago(d.updated_at)}</td>
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right text-fg-3">{fmt.ago(d.updated_at)}</td>
                       </tr>
                     ))}
                   </tbody>

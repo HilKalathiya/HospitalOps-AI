@@ -53,7 +53,7 @@ export default function Forecasts() {
     <>
       <PageHeader
         title="Forecasts"
-        description="Forecasts for this hospital, trained on its own admission history. Each model is scored on the last four weeks before it is trusted."
+        description="Demand for the coming days, from models trained on this hospital's history."
         actions={<Segmented value={horizon} onChange={setHorizon} options={[{ value: 7, label: '7 days' }, { value: 14, label: '14 days' }]} />}
       />
       <div className="mb-4 flex flex-wrap gap-2">

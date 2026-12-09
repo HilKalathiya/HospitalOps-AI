@@ -28,11 +28,11 @@ export const riskBg: Record<RiskLevel, string> = {
 }
 
 export const riskHex: Record<RiskLevel, string> = {
-  LOW: '#34d399',
-  MODERATE: '#facc15',
-  HIGH: '#fb923c',
-  CRITICAL: '#f87171',
-  UNKNOWN: '#687389',
+  LOW: '#16a34a',
+  MODERATE: '#ca8a04',
+  HIGH: '#ea580c',
+  CRITICAL: '#dc2626',
+  UNKNOWN: '#94a3b8',
 }
 
 export const fmt = {
@@ -51,5 +51,10 @@ export const fmt = {
     if (s < 86400) return `${Math.floor(s / 3600)} h ago`
     return `${Math.floor(s / 86400)} d ago`
   },
-  title: (s: string) => s.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+  title: (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .replace(/\b(Sop|Icu|Er|Ai)\b/g, (w) => w.toUpperCase()),
 }

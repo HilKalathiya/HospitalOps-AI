@@ -209,7 +209,7 @@ export default function Scenarios() {
     <>
       <PageHeader
         title="Scenarios & plans"
-        description="Ask what happens if admissions jump, discharges slow down or beds are added. The simulation starts from today's real occupancy and the length of stay observed in each department."
+        description="Test a surge before it happens, then get a bed plan for it."
       />
       <div className="grid gap-4 xl:grid-cols-[360px_1fr]">
         <div className="space-y-4">

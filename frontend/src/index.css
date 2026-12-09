@@ -3,29 +3,30 @@
 @tailwind utilities;
 
 /* HospitalOps AI design tokens. Values are RGB triplets so Tailwind opacity
-   modifiers (bg-surface/60) work. One dark theme, used everywhere. */
+   modifiers (bg-surface/60) work. One light theme, used everywhere. */
 :root {
-  --canvas: 9 12 18;
-  --surface: 15 19 28;
-  --surface-2: 21 26 37;
-  --surface-3: 30 36 50;
-  --line: 38 45 61;
-  --line-strong: 56 65 86;
-  --fg: 232 236 243;
-  --fg-2: 160 170 189;
-  --fg-3: 104 115 137;
-  --brand: 45 212 191;
-  --brand-2: 129 140 248;
-  --risk-low: 52 211 153;
-  --risk-moderate: 250 204 21;
-  --risk-high: 251 146 60;
-  --risk-critical: 248 113 113;
-  --chart-1: 45 212 191;
-  --chart-2: 129 140 248;
-  --chart-3: 244 114 182;
-  --chart-4: 250 204 21;
-  --chart-5: 96 165 250;
-  color-scheme: dark;
+  /* Light clinical theme: white surfaces, one blue accent, calm risk colours. */
+  --canvas: 246 248 251;
+  --surface: 255 255 255;
+  --surface-2: 244 246 250;
+  --surface-3: 232 237 243;
+  --line: 228 233 240;
+  --line-strong: 203 213 225;
+  --fg: 15 23 42;
+  --fg-2: 71 85 105;
+  --fg-3: 100 116 139;
+  --brand: 37 99 235;
+  --brand-2: 29 78 216;
+  --risk-low: 22 163 74;
+  --risk-moderate: 202 138 4;
+  --risk-high: 234 88 12;
+  --risk-critical: 220 38 38;
+  --chart-1: 37 99 235;
+  --chart-2: 13 148 136;
+  --chart-3: 148 163 184;
+  --chart-4: 217 119 6;
+  --chart-5: 14 165 233;
+  color-scheme: light;
 }
 
 @layer base {
@@ -37,13 +38,9 @@
   body {
     @apply bg-canvas text-fg font-sans antialiased;
     font-feature-settings: 'cv11', 'ss01', 'tnum';
-    background-image:
-      radial-gradient(1200px 600px at 85% -10%, rgb(var(--brand-2) / 0.08), transparent 60%),
-      radial-gradient(900px 500px at -10% 110%, rgb(var(--brand) / 0.06), transparent 60%);
-    background-attachment: fixed;
   }
   ::selection {
-    background: rgb(var(--brand) / 0.3);
+    background: rgb(var(--brand) / 0.18);
   }
   * {
     scrollbar-width: thin;
@@ -57,23 +54,23 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-line bg-surface/80 shadow-card backdrop-blur;
+    @apply rounded-2xl border border-line bg-surface shadow-card;
   }
   .card-pad {
     @apply p-5;
   }
   .label {
-    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-3;
+    @apply text-[12px] font-medium text-fg-3;
   }
   .num {
     font-variant-numeric: tabular-nums;
   }
   .input {
-    @apply h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-sm text-fg placeholder:text-fg-3 transition focus:border-brand/60 focus:outline-none focus:ring-2 focus:ring-brand/20;
+    @apply h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-fg placeholder:text-fg-3 transition focus:border-brand/60 focus:outline-none focus:ring-2 focus:ring-brand/20;
   }
   .skeleton {
     @apply rounded-md bg-surface-3;
-    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.04), transparent);
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.7), transparent);
     background-size: 400px 100%;
     animation: shimmer 1.4s linear infinite;
   }

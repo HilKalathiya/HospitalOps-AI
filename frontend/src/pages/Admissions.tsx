@@ -33,7 +33,7 @@ export default function Admissions() {
     <>
       <PageHeader
         title="Admissions"
-        description="Patients in the operational record. Clinical details are limited to the operational category and severity this system needs for capacity planning."
+        description="Current and recent admissions."
       />
       <Card>
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">

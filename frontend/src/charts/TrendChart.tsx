@@ -61,7 +61,7 @@ export function HBars({ data, labelKey, valueKey, height = 260, colorFor, unit }
         <CartesianGrid stroke={C.grid} horizontal={false} />
         <XAxis type="number" {...axisProps} unit={unit} />
         <YAxis type="category" dataKey={labelKey} {...axisProps} width={130} />
-        <Tooltip cursor={{ fill: 'rgba(148,163,184,0.06)' }} content={<ChartTooltip valueFormatter={(v) => (unit ? `${v}${unit}` : String(v))} />} />
+        <Tooltip cursor={{ fill: 'rgba(37,99,235,0.05)' }} content={<ChartTooltip valueFormatter={(v) => (unit ? `${v}${unit}` : String(v))} />} />
         <Bar dataKey={valueKey} radius={[0, 6, 6, 0]} name={valueKey.replace(/_/g, ' ')}>
           {data.map((row, i) => (
             <Cell key={i} fill={colorFor ? colorFor(row) : C.brand} />
@@ -79,7 +79,7 @@ export function StackedBars({ data, series, height = 260 }: { data: Row[]; serie
         <CartesianGrid stroke={C.grid} vertical={false} />
         <XAxis dataKey="date" {...axisProps} tickFormatter={fmt.day} minTickGap={28} />
         <YAxis {...axisProps} width={44} />
-        <Tooltip cursor={{ fill: 'rgba(148,163,184,0.06)' }} content={<ChartTooltip labelFormatter={fmt.weekday} />} />
+        <Tooltip cursor={{ fill: 'rgba(37,99,235,0.05)' }} content={<ChartTooltip labelFormatter={fmt.weekday} />} />
         {series.map((s, i) => (
           <Bar key={s.key} dataKey={s.key} name={s.name} stackId="a" fill={s.color} radius={i === series.length - 1 ? [4, 4, 0, 0] : 0} />
         ))}

@@ -177,7 +177,7 @@ export default function Copilot() {
     <div className="flex h-[calc(100vh-7.5rem)] flex-col">
       <PageHeader
         title="Operations copilot"
-        description="Ask about beds, forecasts, scenarios or policy. Every answer shows which tools ran and what data they returned. Advisory only: nothing is changed in the hospital."
+        description="Ask about beds, forecasts, scenarios or policy. Every answer shows its sources."
         actions={
           <div className="flex items-center gap-2">
             {engineLabel && <Badge tone={engine.data?.provider_name === 'mock' ? 'neutral' : 'violet'} className="hidden sm:inline-flex">Engine: {engineLabel}</Badge>}

@@ -7,8 +7,9 @@ that all domain models will inherit.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 def utc_now() -> datetime:
@@ -31,6 +32,14 @@ class HospitalOpsBaseModel(BaseModel):
         use_enum_values=True,
         validate_assignment=True,
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _stringify_object_id(cls, data: Any) -> Any:
+        """Documents written by other tools (seed scripts, mongosh) may carry a BSON ObjectId _id."""
+        if isinstance(data, dict) and "_id" in data and not isinstance(data["_id"], str | type(None)):
+            data = {**data, "_id": str(data["_id"])}
+        return data
 
 
 class TimestampedModel(HospitalOpsBaseModel):

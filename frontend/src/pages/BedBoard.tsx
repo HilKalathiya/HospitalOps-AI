@@ -6,10 +6,10 @@ import { cn } from '../lib/utils'
 import { Card, CardHeader, ErrorState, PageHeader, Segmented, Skeleton } from '../ui/primitives'
 
 const STATUS_STYLE: Record<BedResponse['status'], string> = {
-  OCCUPIED: 'border-chart-2/40 bg-chart-2/20 text-chart-2',
-  AVAILABLE: 'border-risk-low/40 bg-risk-low/15 text-risk-low',
-  RESERVED: 'border-risk-moderate/40 bg-risk-moderate/15 text-risk-moderate',
-  MAINTENANCE: 'border-line bg-surface-3 text-fg-3',
+  OCCUPIED: 'border-brand bg-brand text-white',
+  AVAILABLE: 'border-risk-low/50 bg-white text-risk-low',
+  RESERVED: 'border-risk-moderate/50 bg-risk-moderate/10 text-risk-moderate',
+  MAINTENANCE: 'border-line bg-surface-3 text-fg-3 line-through',
 }
 
 export function BedGrid({ beds }: { beds: BedResponse[] }) {
@@ -58,7 +58,7 @@ export default function BedBoard() {
     <>
       <PageHeader
         title="Bed board"
-        description="Every bed in the hospital, grouped by department. Refreshes every minute."
+        description="Every bed, by department."
         actions={
           <Segmented
             value={status}

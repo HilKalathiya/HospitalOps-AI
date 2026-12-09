@@ -22,7 +22,7 @@ export default function Resources() {
 
   return (
     <>
-      <PageHeader title="Resources" description="Equipment pools and nursing capacity per shift. Utilisation = units in use ÷ total." />
+      <PageHeader title="Resources" description="Equipment and nursing capacity." />
       <div className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
         {summary.data ? (
           <>
@@ -52,7 +52,7 @@ export default function Resources() {
                       <div className="text-[12.5px] text-fg-3">{r.department_id ? names[r.department_id] ?? r.department_id : 'Hospital-wide'}</div>
                     </div>
                   </div>
-                  <Badge tone={r.criticality === 'CRITICAL' ? 'critical' : r.criticality === 'HIGH' ? 'high' : 'neutral'}>{fmt.title(r.criticality)}</Badge>
+                  <Badge tone="neutral" className="shrink-0 whitespace-nowrap">{fmt.title(r.criticality)} priority</Badge>
                 </div>
                 <div className="mt-5 flex items-end justify-between">
                   <div className="num text-[28px] font-semibold leading-none" style={{ color: riskHex[level] }}>{fmt.pct(util)}</div>

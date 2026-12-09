@@ -315,7 +315,7 @@ export default function Approvals() {
     <>
       <PageHeader
         title="Approvals"
-        description="The monitoring agent watches occupancy, admission trends and forecasts. When something crosses a threshold it forecasts, simulates and optimizes, then waits here for a person. Nothing is applied automatically."
+        description="Plans from the monitoring agent wait here for a person. Nothing is applied automatically."
         actions={
           canDecide && (
             <Button variant="primary" icon={<Sparkles className="h-4 w-4" />} loading={running} onClick={runNow}>
@@ -379,8 +379,8 @@ export default function Approvals() {
             recs.data && (
               <Card>
                 <EmptyState
-                  title="No recommendations yet"
-                  body={canDecide ? 'Run an investigation to have the agent check the hospital now.' : 'The monitoring agent has not raised anything.'}
+                  title={recs.data.length ? 'Nothing waiting for a decision' : 'No recommendations yet'}
+                  body={recs.data.length ? 'Past decisions are under Decided.' : canDecide ? 'Run an investigation to have the agent check the hospital now.' : 'The monitoring agent has not raised anything.'}
                 />
               </Card>
             )
