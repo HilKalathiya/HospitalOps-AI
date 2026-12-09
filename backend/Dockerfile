@@ -23,12 +23,17 @@ EXPOSE 8000
 # Run with reload for development
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
-# ── Stage 3: production (future) ──────────────────────────────────────────────
+# ── Stage 3: production ───────────────────────────────────────────────────────
 FROM base AS production
 
-COPY . .
+ENV APP_ENV=production \
+    PYTHONUNBUFFERED=1
+RUN useradd --create-home --uid 10001 app
+COPY --chown=app:app . .
+USER app
 
 EXPOSE 8000
 
-# Run without reload in production
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+# Cloud Run sets PORT. One worker by default: the in-memory Redis fallback and the
+# background monitor are per-process. Raise WEB_CONCURRENCY only with a real REDIS_URL.
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --proxy-headers --forwarded-allow-ips='*'"]

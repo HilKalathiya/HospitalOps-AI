@@ -99,3 +99,12 @@ data/knowledge/
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# ─── Terraform ────────────────────────────────────────────────────────────────
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl
+crash.log

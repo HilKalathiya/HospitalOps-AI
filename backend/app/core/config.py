@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Absolute path of the backend/ directory. Relative storage paths are resolved
@@ -75,6 +75,12 @@ class Settings(BaseSettings):
     # ── Local Private Datasets ────────────────────────────────────────────────
     mimic_iv_data_dir: str = "../HospitalOps-Private-Data/Mimic IV"
 
+    # ── Demo data ─────────────────────────────────────────────────────────────
+    # Demo accounts have public passwords: keep them for a portfolio demo, turn off for real use.
+    seed_demo_users: bool = True
+    # Cloud Run disks are wiped on restart: re-load the synthetic SOPs when the vector store is empty.
+    seed_knowledge_on_startup: bool = False
+
     # ── Monitoring & alerts ───────────────────────────────────────────────────
     # 0 turns the background monitor off; investigations can still be run on demand.
     monitoring_interval_minutes: float = 0
@@ -135,6 +141,12 @@ class Settings(BaseSettings):
     def is_development(self) -> bool:
         return self.app_env == "development"
 
+    @model_validator(mode="after")
+    def _production_guards(self) -> "Settings":
+        if self.is_production and self.jwt_secret_key == "dev-secret-key-do-not-use-in-production":
+            raise ValueError("JWT_SECRET_KEY must be set to a real secret when APP_ENV=production.")
+        return self
+
     @field_validator("knowledge_storage_dir", "chromadb_dir")
     @classmethod
     def resolve_storage_dir(cls, v: str) -> str:
@@ -153,9 +165,9 @@ class Settings(BaseSettings):
     @field_validator("redis_url")
     @classmethod
     def validate_redis_url(cls, v: str) -> str:
-        if not v or not v.startswith("redis://"):
+        if not v or not v.startswith(("redis://", "rediss://")):
             raise ValueError(
-                "REDIS_URL must be a valid Redis connection string (starting with redis://)"
+                "REDIS_URL must be a valid Redis connection string (starting with redis:// or rediss://)"
             )
         return v
 

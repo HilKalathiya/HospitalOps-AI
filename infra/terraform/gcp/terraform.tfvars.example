@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+project_id  = "your-gcp-project-id"
+region      = "asia-south1"
+mongodb_uri = "mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority"
+
+# Optional
+# llm_provider = "groq"
+# groq_api_key = "gsk_..."
+# redis_url    = "rediss://default:PASSWORD@xxx.upstash.io:6379"
+# seed_demo_users = true

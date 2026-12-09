@@ -44,7 +44,7 @@ async def lifespan(app: FastAPI):
         db = await get_database()
         user_repo = UserRepository(db)
         admin_user = await user_repo.find_by_email("admin@hospitalops.local")
-        if not admin_user:
+        if not admin_user and settings.seed_demo_users:
             demo_users = [
                 UserDocument(
                     user_id=str(uuid.uuid4()),
@@ -78,6 +78,14 @@ async def lifespan(app: FastAPI):
             "Database-dependent endpoints will fail: %s",
             exc,
         )
+
+    if settings.seed_knowledge_on_startup:
+        try:
+            from app.services.knowledge_seed import ensure_seed_knowledge
+
+            await ensure_seed_knowledge(await get_database())
+        except Exception as exc:
+            logger.error("Knowledge seed on startup failed: %s", exc)
 
     monitor_task = None
     if settings.monitoring_interval_minutes > 0:

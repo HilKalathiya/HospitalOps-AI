@@ -66,3 +66,37 @@ async def test_unrelated_question_is_not_answered(service) -> None:
     assert resp.status != AnswerStatus.ANSWERED or "drone" not in resp.answer.lower()
     if resp.status != AnswerStatus.ANSWERED:
         assert resp.confidence_assessment == "NONE"
+
+
+@pytest.mark.asyncio
+async def test_startup_reseed_after_vector_store_is_wiped() -> None:
+    """Cloud Run restart: Mongo keeps the records, Chroma is empty -> seed must load again."""
+    import uuid
+
+    from motor.motor_asyncio import AsyncIOMotorClient
+
+    from app.services.knowledge_seed import ensure_seed_knowledge
+
+    client = AsyncIOMotorClient("mongodb://localhost:27017", serverSelectionTimeoutMS=800)
+    try:
+        await client.admin.command("ping")
+    except Exception:
+        pytest.skip("MongoDB not available")
+    name = f"hospitalops_seedtest_{uuid.uuid4().hex[:8]}"
+    db = client[name]
+    dirs = [tempfile.mkdtemp(prefix="chroma_seed_"), tempfile.mkdtemp(prefix="chroma_seed_")]
+    try:
+        def svc(d: str) -> KnowledgeService:
+            return KnowledgeService(knowledge_repo=KnowledgeRepository(db), vector_store=ChromaVectorStore(persist_directory=d))
+
+        assert await ensure_seed_knowledge(db, svc(dirs[0])) == 6
+        assert await ensure_seed_knowledge(db, svc(dirs[0])) == 0  # already populated
+        fresh = svc(dirs[1])  # "restart": same Mongo, empty vector store
+        assert await ensure_seed_knowledge(db, fresh) == 6
+        assert fresh.vector_store.count() > 0
+        assert await db["knowledge_documents"].count_documents({}) == 6
+    finally:
+        await client.drop_database(name)
+        client.close()
+        for d in dirs:
+            shutil.rmtree(d, ignore_errors=True)

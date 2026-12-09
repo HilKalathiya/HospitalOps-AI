@@ -1,0 +1,10 @@
+# Generic Cloud Build config: build one Dockerfile target and push it.
+# gcloud builds submit <context-dir> --config infra/cloudbuild/image.yaml \
+#   --substitutions _IMAGE=<registry>/<name>:<tag>,_TARGET=production
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "--target", "${_TARGET}", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+substitutions:
+  _TARGET: production
+timeout: 1800s

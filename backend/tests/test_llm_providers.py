@@ -160,3 +160,10 @@ def test_synthesis_unwraps_json_mode_answer() -> None:
     assert _answer_from_json('{"answer": "ICU is 91% full."}') == "ICU is 91% full."
     assert _answer_from_json('```json\n{"response": "ok"}\n```') == "ok"
     assert _answer_from_json("Plain text answer") == "Plain text answer"
+
+
+def test_production_refuses_default_jwt_secret_and_accepts_tls_redis() -> None:
+    with pytest.raises(ValueError, match="JWT_SECRET_KEY"):
+        _settings(app_env="production")
+    s = _settings(app_env="production", jwt_secret_key="x" * 40, redis_url="rediss://default:p@h:6379")
+    assert s.is_production and s.redis_url.startswith("rediss://")

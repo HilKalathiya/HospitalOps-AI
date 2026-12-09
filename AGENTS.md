@@ -234,6 +234,12 @@ For full persistent rules, operational guidelines, and live task tracking across
 | 6.3 | Monitoring agent → investigation pipeline (forecast, simulate, optimize) | ✅ Complete |
 | 6.4 | Human approval (approve / reject / modify) with audit log | ✅ Complete |
 | 6.5 | Alerts (in-app + optional webhook), Approvals page, alert indicator (30 s polling, no WebSocket yet) | ✅ Complete |
+| — | Real LLM providers (Groq, Ollama) with fallback; mock stays default | ✅ Complete |
+| — | Synthetic SOP knowledge seed + offline retrieval fix | ✅ Complete |
+| 7 | AI Command Center (situation report + approve from dashboard) | ⏳ Not started |
+| 8.4 | Production Docker images (non-root backend, nginx frontend with /api proxy) | ✅ Complete |
+| 8.5 | CI/CD: GitHub Actions (lint, tests, image builds, Terraform validate) | ✅ Written |
+| 8.6 | GCP Cloud Run deployment in Terraform | ✅ Written, not yet applied |
 
 ---
 
