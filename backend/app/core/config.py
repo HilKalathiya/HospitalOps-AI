@@ -106,6 +106,21 @@ class Settings(BaseSettings):
     rag_llm_temperature: float = 0.0
     rag_external_provider_enabled: bool = False
 
+    # ── LLM provider presets (agents + RAG) ──────────────────────────────────
+    # LLM_PROVIDER overrides RAG_LLM_PROVIDER when set:
+    #   mock    deterministic planner, no network (default, used in tests/CI)
+    #   groq    Groq cloud (free tier), needs GROQ_API_KEY
+    #   ollama  local Ollama server, no key
+    #   openai_compatible  any other endpoint via RAG_LLM_BASE_URL / RAG_LLM_MODEL
+    # LLM_FALLBACK=ollama makes Groq fall back to local Ollama on errors / rate limits.
+    llm_provider: Literal["mock", "groq", "ollama", "openai_compatible", "null"] | None = None
+    llm_fallback: Literal["ollama", "none"] = "none"
+    groq_api_key: str | None = None
+    groq_model: str = "llama-3.3-70b-versatile"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    ollama_base_url: str = "http://localhost:11434/v1"
+    ollama_model: str = "llama3.1:8b"
+
     # ── Computed properties ───────────────────────────────────────────────────
     @property
     def cors_origins_list(self) -> list[str]:

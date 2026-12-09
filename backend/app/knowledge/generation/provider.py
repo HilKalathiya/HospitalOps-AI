@@ -10,6 +10,7 @@ Provides a decoupled interface for language model completion:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from abc import ABC, abstractmethod
@@ -193,7 +194,11 @@ class OpenAICompatibleProvider(LLMProvider):
         api_key: str | None = None,
         model_name: str = "gpt-4o-mini",
         timeout_seconds: float = 30.0,
+        name: str = "openai_compatible",
+        max_rate_limit_wait_seconds: float = 8.0,
     ) -> None:
+        self._name = name
+        self._max_wait = max_rate_limit_wait_seconds
         self._base_url = (base_url or "https://api.openai.com/v1").rstrip("/")
         self._api_key = api_key or ""
         self._model_name = model_name
@@ -201,7 +206,7 @@ class OpenAICompatibleProvider(LLMProvider):
 
     @property
     def provider_name(self) -> str:
-        return "openai_compatible"
+        return self._name
 
     @property
     def model_name(self) -> str:
@@ -234,6 +239,13 @@ class OpenAICompatibleProvider(LLMProvider):
             async with httpx.AsyncClient(timeout=self._timeout_seconds) as client:
                 start_t = time.perf_counter()
                 resp = await client.post(url, json=payload, headers=headers)
+                if resp.status_code == 429:
+                    # Free tiers rate-limit per minute: wait once if the server says it is short.
+                    wait = _retry_after_seconds(resp)
+                    if wait is not None and wait <= self._max_wait:
+                        logger.info("LLM rate limited | provider=%s retry_in=%.1fs", self.provider_name, wait)
+                        await asyncio.sleep(wait)
+                        resp = await client.post(url, json=payload, headers=headers)
                 latency_ms = (time.perf_counter() - start_t) * 1000
 
                 if resp.status_code != 200:
@@ -290,3 +302,58 @@ class OpenAICompatibleProvider(LLMProvider):
                 return resp.status_code in (200, 401)
         except Exception:
             return False
+
+
+def _retry_after_seconds(resp: httpx.Response) -> float | None:
+    """Seconds to wait from a 429 response (Retry-After header), if given."""
+    raw = resp.headers.get("retry-after")
+    if raw is None:
+        return None
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return None
+
+
+class FallbackLLMProvider(LLMProvider):
+    """Try providers in order (e.g. Groq, then local Ollama). Reports the one that answered."""
+
+    def __init__(self, providers: list[LLMProvider]) -> None:
+        if not providers:
+            raise ValueError("FallbackLLMProvider needs at least one provider.")
+        self._providers = providers
+        self._last = providers[0]
+
+    @property
+    def provider_name(self) -> str:
+        return self._last.provider_name
+
+    @property
+    def model_name(self) -> str:
+        return self._last.model_name
+
+    async def generate(
+        self,
+        messages: list[LLMMessage],
+        response_schema: dict[str, Any] | None = None,
+        temperature: float = 0.0,
+        max_output_tokens: int = 1500,
+    ) -> tuple[str, dict[str, int] | None, dict[str, Any]]:
+        errors: list[str] = []
+        for p in self._providers:
+            try:
+                text, usage, meta = await p.generate(messages, response_schema, temperature, max_output_tokens)
+                self._last = p
+                if errors:
+                    meta = {**meta, "fallback_from": errors}
+                return text, usage, meta
+            except (RuntimeError, TimeoutError) as exc:
+                logger.warning("LLM provider %s failed, trying next: %s", p.provider_name, exc)
+                errors.append(f"{p.provider_name}: {exc}")
+        raise RuntimeError("All LLM providers failed: " + " | ".join(errors))
+
+    async def check_health(self) -> bool:
+        for p in self._providers:
+            if await p.check_health():
+                return True
+        return False

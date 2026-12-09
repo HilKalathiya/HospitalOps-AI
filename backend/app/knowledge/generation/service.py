@@ -49,12 +49,45 @@ def create_default_llm_provider(settings: Settings) -> LLMProvider:
             reason="RAG answer generation is disabled by configuration (RAG_GENERATION_ENABLED=False)."
         )
 
-    provider_type = settings.rag_llm_provider.lower().strip()
+    provider_type = (settings.llm_provider or settings.rag_llm_provider).lower().strip()
 
     if provider_type in ("mock", "mock_llm", "mock_grounded_llm"):
         from app.knowledge.generation.provider import MockLLMProvider
 
         return MockLLMProvider()
+
+    def ollama() -> LLMProvider:
+        return OpenAICompatibleProvider(
+            base_url=settings.ollama_base_url,
+            model_name=settings.ollama_model,
+            timeout_seconds=max(settings.rag_llm_timeout_seconds, 60.0),  # local CPU models are slow
+            name="ollama",
+        )
+
+    if provider_type == "groq":
+        if not settings.groq_api_key:
+            if settings.llm_fallback == "ollama":
+                logger.warning("LLM_PROVIDER=groq but GROQ_API_KEY is empty; using local Ollama.")
+                return ollama()
+            from app.knowledge.generation.provider import MockLLMProvider
+
+            logger.warning("LLM_PROVIDER=groq but GROQ_API_KEY is empty; using the deterministic mock.")
+            return MockLLMProvider()
+        groq = OpenAICompatibleProvider(
+            base_url=settings.groq_base_url,
+            api_key=settings.groq_api_key,
+            model_name=settings.groq_model,
+            timeout_seconds=settings.rag_llm_timeout_seconds,
+            name="groq",
+        )
+        if settings.llm_fallback == "ollama":
+            from app.knowledge.generation.provider import FallbackLLMProvider
+
+            return FallbackLLMProvider([groq, ollama()])
+        return groq
+
+    if provider_type == "ollama":
+        return ollama()
 
     if provider_type == "openai_compatible":
         return OpenAICompatibleProvider(

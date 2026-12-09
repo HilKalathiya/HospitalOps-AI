@@ -741,6 +741,7 @@ class AgentOrchestrator:
             is_partial=is_partial,
             stop_reason_notes=stop_reason.value if is_partial else None,
             conversation_context=request.conversation_context,
+            answer_already_written=bool(final_answer_text),
         )
 
         final_response_text = final_answer_text or synth_result.answer

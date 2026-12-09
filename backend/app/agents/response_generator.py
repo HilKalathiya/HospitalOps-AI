@@ -33,6 +33,7 @@ Strict Operating Rules:
    - If citing an OPTIMIZATION, explicitly state it is a recommended allocation plan requiring human review, not an executed action.
 3. Citation Verification: Only cite sources present in the evidence block.
 4. Advisory Scope: Never give clinical diagnosis or medical treatment advice. Focus purely on operational capacity, staffing, beds, equipment, and protocols.
+5. Output: respond with a JSON object {"answer": "<your response, plain text or simple markdown>"}.
 
 User Inquiry:
 %s
@@ -93,9 +94,13 @@ class AgentResponseGenerator:
         stop_reason_notes: str | None = None,
         conversation_context: AgentConversationContext | None = None,
         conflicts: list[str] | None = None,
+        answer_already_written: bool = False,
     ) -> GroundedResponseResult:
         """
         Synthesize the final answer from collected evidence and conversation context.
+
+        answer_already_written: the planner already produced the answer text, so only
+        limitations and citations are needed (skips a second model call).
         """
         # If no evidence collected and tools were required:
         if evidence_collector.count == 0 and (task_plan and task_plan.requires_tools):
@@ -141,8 +146,8 @@ class AgentResponseGenerator:
         # Filter citations
         verified_citations = self._verify_and_filter_citations(citations, evidence_collector)
 
-        # In Mock mode, produce deterministic synthesis
-        if isinstance(self.provider, MockLLMProvider):
+        # In Mock mode, or when the planner already wrote the answer, produce deterministic synthesis
+        if isinstance(self.provider, MockLLMProvider) or answer_already_written:
             return self._synthesize_mock(
                 task,
                 task_plan,
@@ -179,7 +184,7 @@ class AgentResponseGenerator:
                 max_output_tokens=1500,
             )
             return GroundedResponseResult(
-                answer=raw_text.strip(),
+                answer=_answer_from_json(raw_text),
                 citations=verified_citations,
                 limitations=limitations,
                 is_partial=is_partial,
@@ -273,3 +278,21 @@ class AgentResponseGenerator:
             is_partial=is_partial,
             evidence_sufficient=True,
         )
+
+
+def _answer_from_json(text: str) -> str:
+    """Models run in JSON mode return {"answer": "..."}; accept plain text too."""
+    import json
+
+    clean = text.strip()
+    if clean.startswith("```"):
+        clean = clean.strip("`").removeprefix("json").strip()
+    try:
+        data = json.loads(clean)
+    except ValueError:
+        return text.strip()
+    if isinstance(data, dict):
+        for key in ("answer", "response", "final_answer"):
+            if isinstance(data.get(key), str) and data[key].strip():
+                return data[key].strip()
+    return text.strip()

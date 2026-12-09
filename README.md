@@ -166,6 +166,22 @@ Services will be available at:
 
 ---
 
+## Turning on a real LLM (Groq or Ollama)
+
+By default the agents use a deterministic rule-based planner (`LLM_PROVIDER=mock`), so tests and CI need no network or key. To use a real model, set these in `.env`:
+
+| Option | Settings | Notes |
+|---|---|---|
+| Groq (free tier) | `LLM_PROVIDER=groq`, `GROQ_API_KEY=<key from console.groq.com>` | Default model `llama-3.3-70b-versatile`. Free-tier rate limits apply; short 429 waits are retried once. |
+| Ollama (local) | `LLM_PROVIDER=ollama`, then `ollama pull llama3.1:8b` | No key, runs on your machine. In Docker the backend reaches it at `host.docker.internal`. |
+| Groq with local backup | `LLM_PROVIDER=groq`, `LLM_FALLBACK=ollama` | If Groq errors or is rate-limited, the same request goes to Ollama. |
+
+Both go through one OpenAI-compatible client. The model only plans which tool to call and writes the answer. Numbers always come from the tools (live MongoDB data, forecasts, simulation, optimizer). If the model is unreachable mid-run, the agent falls back to the rule-based planner instead of failing. The copilot header shows which engine is active.
+
+## Monitoring agent and approvals
+
+`POST /api/v1/investigations/run` (or **Investigate now** on the Approvals page) scans occupancy, admission trends and forecasts, picks the riskiest department, then runs forecast → simulation → optimizer and stores a PENDING recommendation. A manager approves, rejects or modifies it with a reason; the decision is written to `audit_logs` and the linked alert closes. Set `MONITORING_INTERVAL_MINUTES` to run the scan in the background and `ALERT_WEBHOOK_URL` to post alerts to Slack/Teams.
+
 ## Docker Development Commands
 
 ### Start

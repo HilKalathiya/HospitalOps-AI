@@ -6,6 +6,7 @@ import type { AgentRunResponse } from '../types/agents'
 import { Badge, Button, Card, PageHeader } from '../ui/primitives'
 import { fmt } from '../lib/format'
 import { cn } from '../lib/utils'
+import { useAsync } from '../lib/useAsync'
 
 const AGENT_ID = 'hospital_operations_analyst'
 
@@ -160,6 +161,13 @@ export default function Copilot() {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [turns])
 
+  const engine = useAsync(() => agentApi.getAgentHealth(), [])
+  const engineLabel = engine.data
+    ? engine.data.provider_name === 'mock'
+      ? 'Rule-based planner (no LLM key set)'
+      : `${engine.data.provider_name} · ${engine.data.model_name}${engine.data.provider_healthy ? '' : ' (unreachable)'}`
+    : null
+
   function submit(e: FormEvent) {
     e.preventDefault()
     void ask(input)
@@ -170,7 +178,12 @@ export default function Copilot() {
       <PageHeader
         title="Operations copilot"
         description="Ask about beds, forecasts, scenarios or policy. Every answer shows which tools ran and what data they returned. Advisory only: nothing is changed in the hospital."
-        actions={turns.length > 0 && <Button size="sm" variant="ghost" onClick={() => { setTurns([]); setSessionId(null) }}>New conversation</Button>}
+        actions={
+          <div className="flex items-center gap-2">
+            {engineLabel && <Badge tone={engine.data?.provider_name === 'mock' ? 'neutral' : 'violet'} className="hidden sm:inline-flex">Engine: {engineLabel}</Badge>}
+            {turns.length > 0 && <Button size="sm" variant="ghost" onClick={() => { setTurns([]); setSessionId(null) }}>New conversation</Button>}
+          </div>
+        }
       />
       <Card className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5">

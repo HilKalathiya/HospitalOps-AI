@@ -85,6 +85,11 @@ Option B — Provide the final answer when sufficient evidence has been gathered
   "limitations": [ "<known constraints or assumptions>" ]
 }
 
+Live hospital data: for questions about the hospital right now (occupancy, free beds, a department,
+resources, the coming days, or "what if admissions rise"), call get_hospital_status, get_department_status,
+get_resource_inventory, get_hospital_forecast or run_what_if_scenario when they are listed below.
+Quote numbers exactly as the tools return them. If no tool returned a number, say you do not have it.
+
 Available Registered Tools:
 %s
 """
@@ -438,14 +443,14 @@ class AgentPlanner:
             )
             return self._parse_decision_text(raw_text)
         except Exception as exc:
-            logger.warning(
-                "LLM planner call failed | err=%s. Falling back to deterministic final answer.", exc
-            )
-            return PlannerDecision(
-                decision="FINAL_ANSWER",
-                answer=f"Could not complete multi-step reasoning due to provider error: {exc}",
-                limitations=["Provider communication failure"],
-            )
+            # Degrade to the deterministic planner (same tools, rule-based) instead of failing the turn.
+            logger.warning("LLM planner call failed | err=%s. Using the deterministic planner.", exc)
+            decision = self._plan_deterministic_mock(task, history, step_index)
+            if decision.decision == "FINAL_ANSWER":
+                decision = decision.model_copy(
+                    update={"limitations": [*decision.limitations, "Language model unavailable; rule-based planner answered."]}
+                )
+            return decision
 
     def _parse_decision_text(self, text: str) -> PlannerDecision:
         """Strip markdown fences and parse structured JSON decision."""
