@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { BellRing, CheckCircle2, ClipboardCheck, History, Pencil, Radar, Search, Sparkles, XCircle } from 'lucide-react'
 import { approvalsApi, severityLevel, type Alert, type RecStatus, type Recommendation } from '../api/approvals'
 import { useAuth } from '../context/AuthContext'
 import { useAsync } from '../lib/useAsync'
+import { useOnAlertsChanged } from '../lib/liveFeed'
 import { fmt } from '../lib/format'
 import { cn } from '../lib/utils'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, PageHeader, RiskBadge, Segmented, Skeleton } from '../ui/primitives'
@@ -263,8 +264,16 @@ export default function Approvals() {
   const [query, setQuery] = useState('')
   const [running, setRunning] = useState(false)
   const [runMsg, setRunMsg] = useState<string>()
-  const recs = useAsync(() => approvalsApi.list(), [], 30000)
-  const alerts = useAsync(() => approvalsApi.alerts(), [], 30000)
+  const recs = useAsync(() => approvalsApi.list(), [], 60_000)
+  const alerts = useAsync(() => approvalsApi.alerts(), [], 60_000)
+  const reloadRecs = recs.reload
+  const reloadAlertList = alerts.reload
+  useOnAlertsChanged(
+    useCallback(() => {
+      reloadRecs()
+      reloadAlertList()
+    }, [reloadRecs, reloadAlertList]),
+  )
   const scan = useAsync(() => approvalsApi.scan(), [])
 
   const selectedId = params.get('id')

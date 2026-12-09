@@ -20,6 +20,7 @@ from app.api.dependencies import require_permission
 from app.core.config import get_settings
 from app.database.client import get_database
 from app.models.user import UserDocument
+from app.services import live_events
 from app.services.investigation import InvestigationService
 
 router = APIRouter()
@@ -132,4 +133,5 @@ async def acknowledge_alert(
     )
     if res is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No open alert with that id.")
+    live_events.publish("alert.acknowledged", alert_id=alert_id, by=user.name)
     return jsonable_encoder(res)

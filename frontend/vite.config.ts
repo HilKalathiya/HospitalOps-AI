@@ -23,6 +23,7 @@ export default defineConfig({
       '/api': {
         target: apiTarget,
         changeOrigin: true,
+        ws: true, // live feed at /api/v1/live/ws
       },
     },
   },

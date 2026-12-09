@@ -7,6 +7,7 @@ import { NAV } from './nav'
 import { analyticsApi } from '../api/analytics'
 import { approvalsApi } from '../api/approvals'
 import { useAsync } from '../lib/useAsync'
+import { useLiveFeed, useOnAlertsChanged } from '../lib/liveFeed'
 import { RiskBadge } from '../ui/primitives'
 import { fmt } from '../lib/format'
 import { CommandPalette } from './CommandPalette'
@@ -38,13 +39,10 @@ export function AppShell() {
   const navigate = useNavigate()
   const status = useAsync(() => analyticsApi.overview(), [], 60_000)
   const canSeeAlerts = hasPermission('alerts.read')
-  const alertFeed = useAsync(() => (canSeeAlerts ? approvalsApi.alerts('OPEN') : Promise.resolve(undefined)), [canSeeAlerts], 30_000)
+  const alertFeed = useAsync(() => (canSeeAlerts ? approvalsApi.alerts('OPEN') : Promise.resolve(undefined)), [canSeeAlerts], 60_000)
   const openAlerts = alertFeed.data?.length
-  const reloadAlerts = alertFeed.reload
-  useEffect(() => {
-    window.addEventListener('hospitalops:alerts-changed', reloadAlerts)
-    return () => window.removeEventListener('hospitalops:alerts-changed', reloadAlerts)
-  }, [reloadAlerts])
+  useOnAlertsChanged(alertFeed.reload)
+  const live = useLiveFeed(canSeeAlerts)
 
   useEffect(() => {
     setMobileOpen(false)
@@ -169,9 +167,14 @@ export function AppShell() {
                 className="hidden items-center gap-2 rounded-lg border border-line bg-surface-2/70 px-3 py-1.5 text-[12.5px] md:flex"
                 title={`Updated ${fmt.ago(status.data.as_of)}`}
               >
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-50" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-brand" />
+                <span
+                  className="relative flex h-2 w-2"
+                  title={live === 'live' ? 'Live updates on' : 'Live updates off: refreshing every minute'}
+                >
+                  {live === 'live' && (
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-50" />
+                  )}
+                  <span className={`relative inline-flex h-2 w-2 rounded-full ${live === 'live' ? 'bg-brand' : 'bg-fg-3/50'}`} />
                 </span>
                 <span className="text-fg-2">Hospital</span>
                 <RiskBadge level={status.data.overall_risk} />

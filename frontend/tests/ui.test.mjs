@@ -115,3 +115,16 @@ test('approvals severity mapping and nav gating', () => {
   const item = NAV.flatMap((g) => g.items).find((i) => i.to === '/approvals')
   assert.equal(item.permission, 'alerts.read')
 })
+
+// ── Live feed: URL, reconnect backoff, which events refresh the alert views ──
+test('live feed url, backoff and event filter', () => {
+  const { liveUrl, backoffMs, changesAlerts } = load('src/lib/liveFeed.ts')
+  assert.equal(liveUrl('/api/v1', { protocol: 'https:', host: 'ops.example' }), 'wss://ops.example/api/v1/live/ws')
+  assert.equal(liveUrl('/api/v1/', { protocol: 'http:', host: 'localhost:5173' }), 'ws://localhost:5173/api/v1/live/ws')
+  assert.equal(liveUrl('https://api.example/api/v1', { protocol: 'http:', host: 'x' }), 'wss://api.example/api/v1/live/ws')
+  assert.deepEqual([0, 1, 2, 10].map(backoffMs), [1000, 2000, 4000, 30000])
+  assert.equal(changesAlerts('recommendation.created'), true)
+  assert.equal(changesAlerts('alert.acknowledged'), true)
+  assert.equal(changesAlerts('ping'), false)
+  assert.equal(changesAlerts(undefined), false)
+})

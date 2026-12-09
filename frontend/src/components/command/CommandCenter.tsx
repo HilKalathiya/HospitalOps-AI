@@ -5,6 +5,7 @@ import { approvalsApi, severityLevel, type Recommendation } from '../../api/appr
 import type { HospitalOverview } from '../../api/analytics'
 import { useAuth } from '../../context/AuthContext'
 import { useAsync } from '../../lib/useAsync'
+import { useOnAlertsChanged } from '../../lib/liveFeed'
 import { fmt } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { Badge, Button, Card, RiskBadge, Skeleton } from '../../ui/primitives'
@@ -64,7 +65,8 @@ export function CommandCenter({ overview }: { overview: HospitalOverview }) {
   const navigate = useNavigate()
   const canDecide = hasPermission('alerts.manage')
   const scan = useAsync(() => approvalsApi.scan(), [], 120_000)
-  const pending = useAsync(() => approvalsApi.list('PENDING'), [], 30_000)
+  const pending = useAsync(() => approvalsApi.list('PENDING'), [], 60_000)
+  useOnAlertsChanged(pending.reload)
   const [running, setRunning] = useState(false)
   const [note, setNote] = useState<string>()
 

@@ -31,6 +31,7 @@ from typing import Any
 
 from bson import ObjectId
 
+from app.services import live_events
 from app.services.analytics import AnalyticsService, risk_level
 from app.services.operational_forecast import department_demand_forecasts
 
@@ -348,6 +349,9 @@ class InvestigationService:
             "updated_at": rec["created_at"],
         }
         await self.db["alerts"].insert_one(alert)
+        live_events.publish("recommendation.created", recommendation_id=rec["recommendation_id"],
+                            alert_id=alert["alert_id"], severity=alert["severity"], title=alert["title"],
+                            department_id=alert["department_id"])
         if self.webhook_url:
             asyncio.create_task(self._post_webhook(alert))
 
@@ -416,6 +420,8 @@ class InvestigationService:
             {"$set": {"status": "RESOLVED", "resolved_at": now, "updated_at": now}},
         )
         rec.update(status=decision, decision=record, updated_at=now)
+        live_events.publish("recommendation.decided", recommendation_id=recommendation_id, decision=decision,
+                            by=actor.name)
         return rec
 
     async def audit_trail(self, recommendation_id: str) -> list[dict[str, Any]]:

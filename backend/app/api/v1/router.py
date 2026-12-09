@@ -18,6 +18,7 @@ from app.api.v1.endpoints import (
     health,
     investigations,
     knowledge,
+    live,
     multi_agent,
     operational_forecast,
     optimization,
@@ -165,4 +166,10 @@ v1_router.include_router(
 v1_router.include_router(
     investigations.router,
     tags=["monitoring"],
+)
+
+v1_router.include_router(
+    live.router,
+    prefix="/live",
+    tags=["live"],
 )

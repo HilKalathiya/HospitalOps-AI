@@ -233,7 +233,7 @@ For full persistent rules, operational guidelines, and live task tracking across
 | 6.2 | Real-Time Event Processing & Operational Rule Engine | ✅ Complete |
 | 6.3 | Monitoring agent → investigation pipeline (forecast, simulate, optimize) | ✅ Complete |
 | 6.4 | Human approval (approve / reject / modify) with audit log | ✅ Complete |
-| 6.5 | Alerts (in-app + optional webhook), Approvals page, alert indicator (30 s polling, no WebSocket yet) | ✅ Complete |
+| 6.5 | Alerts (in-app + optional webhook), Approvals page, alert indicator, WebSocket live feed (`/api/v1/live/ws`, 60 s poll fallback) | ✅ Complete |
 | — | Real LLM providers (Groq, Ollama) with fallback; mock stays default | ✅ Complete |
 | — | Synthetic SOP knowledge seed + offline retrieval fix | ✅ Complete |
 | 7 | AI Command Center: situation report, reasons, why/what-if shortcuts, approve or reject from the dashboard | ✅ Complete |
