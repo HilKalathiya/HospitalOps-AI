@@ -88,6 +88,31 @@ services:
       retries: 3
       start_period: 15s
 
+  # ── Background worker: runs queued simulations and optimizer solves ─────────
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: hospitalops-worker
+    command: ["python", "-m", "app.worker"]
+    volumes:
+      - ./backend:/app
+    environment:
+      - APP_ENV=${APP_ENV:-development}
+      - MONGODB_URI=mongodb://mongodb:27017
+      - MONGODB_DATABASE=${MONGODB_DATABASE:-hospitalops}
+      - REDIS_URL=redis://redis:6379
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - hospitalops-network
+    restart: on-failure
+
   # ── MongoDB ──────────────────────────────────────────────────────────────────
   mongodb:
     image: mongo:7.0

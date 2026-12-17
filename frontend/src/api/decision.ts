@@ -1,4 +1,5 @@
 import { apiClient } from './client'
+import { runJob } from './jobs'
 import { ApiResponse } from './forecast'
 import {
   CadenceType,
@@ -68,7 +69,7 @@ export const decisionApi = {
   /**
    * Helper to solve an optimization plan directly from pre-populated preview parameters.
    */
-  solveFromPreview: (preview: SimulationToOptimizationPreview, customWeights?: {
+  solveFromPreview: async (preview: SimulationToOptimizationPreview, customWeights?: {
     shortage_weight?: number
     equipment_deficit_weight?: number
     surge_bed_weight?: number
@@ -89,9 +90,7 @@ export const decisionApi = {
           customWeights?.transfer_weight ?? preview.parameters.weights?.transfer_weight ?? 1.0,
       },
     }
-    return apiClient.post<ApiResponse<OptimizationResponse>>('/optimization/solve', {
-      plan_name: preview.suggested_plan_name,
-      parameters: params,
-    })
+    const id = await runJob('optimization', { plan_name: preview.suggested_plan_name, parameters: params })
+    return apiClient.get<ApiResponse<OptimizationResponse>>(`/optimization/runs/${id}`)
   },
 }

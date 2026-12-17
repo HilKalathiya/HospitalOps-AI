@@ -56,6 +56,7 @@ To redeploy after a code change, run `./deploy.sh` again. Images are tagged with
 - **Redis.** Without `redis_url`, sessions and rate limits are kept in memory and the backend is capped at one instance.
 - **Background monitor.** Cloud Run throttles CPU between requests, so the background loop is off. Use "Investigate now", or call `POST /api/v1/investigations/run` from Cloud Scheduler.
 - **Live feed.** The WebSocket at `/api/v1/live/ws` is in-process. Without Redis the backend runs one instance, so every browser gets every event. Cloud Run closes a request after its 300 s timeout; the browser reconnects on its own.
+- **Background jobs.** Without `redis_url` there is no worker: the backend runs simulation and optimizer jobs itself, which is fine at demo load. With Redis, run `python -m app.worker` as a separate Cloud Run service or job.
 - **Ollama.** Ollama is local-only. In the cloud, use `llm_provider = "groq"` or `mock`.
 - **State.** Terraform state is local. Use the commented GCS backend in `versions.tf` for shared state.
 

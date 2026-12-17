@@ -236,7 +236,8 @@ For full persistent rules, operational guidelines, and live task tracking across
 | 6.5 | Alerts (in-app + optional webhook), Approvals page, alert indicator, WebSocket live feed (`/api/v1/live/ws`, 60 s poll fallback) | ✅ Complete |
 | — | Real LLM providers (Groq, Ollama) with fallback; mock stays default | ✅ Complete |
 | — | Synthetic SOP knowledge seed + offline retrieval fix | ✅ Complete |
-| 7 | AI Command Center: situation report, reasons, why/what-if shortcuts, approve or reject from the dashboard | ✅ Complete |
+| 6.6 | Background worker: simulation and optimizer jobs on Redis, job records in MongoDB, live `job.finished` events | ✅ Complete |
+| 7 | AI Command Center: situation report, reasons, why/what-if shortcuts, approve or reject from the dashboard; copilot finds similar past surges | ✅ Complete |
 | 8.4 | Production Docker images (non-root backend, nginx frontend with /api proxy) | ✅ Complete |
 | 8.5 | CI: Google Cloud Build config + local check script (GitHub Actions not used) | ✅ Written |
 | 8.6 | GCP Cloud Run deployment in Terraform | ✅ Written, not yet applied |

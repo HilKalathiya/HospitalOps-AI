@@ -101,8 +101,23 @@ async def lifespan(app: FastAPI):
         except Exception as exc:
             logger.error("Background monitor not started: %s", exc)
 
+    relay_task = None
+    try:
+        from app.database.redis_client import get_redis
+        from app.services import jobs as job_service
+
+        redis = await get_redis()
+        if job_service.uses_real_redis(redis):
+            import asyncio
+
+            relay_task = asyncio.create_task(job_service.forward_worker_events(redis))
+    except Exception as exc:
+        logger.warning("Worker event relay not started: %s", exc)
+
     yield
 
+    if relay_task is not None:
+        relay_task.cancel()
     if monitor_task is not None:
         monitor_task.cancel()
 

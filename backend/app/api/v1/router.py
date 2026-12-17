@@ -17,6 +17,7 @@ from app.api.v1.endpoints import (
     forecast,
     health,
     investigations,
+    jobs,
     knowledge,
     live,
     multi_agent,
@@ -172,4 +173,10 @@ v1_router.include_router(
     live.router,
     prefix="/live",
     tags=["live"],
+)
+
+v1_router.include_router(
+    jobs.router,
+    prefix="/jobs",
+    tags=["jobs"],
 )

@@ -1,4 +1,5 @@
 import { apiClient } from './client'
+import { runJob } from './jobs'
 import { ApiResponse } from './forecast'
 
 export type ScenarioType = 'ADMISSION_SURGE' | 'BED_CAPACITY_CHANGE' | 'RESOURCE_BOTTLENECK'
@@ -82,7 +83,7 @@ export interface SimulationRequest {
 }
 
 export const simulationApi = {
-  runSimulation: (req: SimulationRequest | SimulationParameters) => {
+  runSimulation: async (req: SimulationRequest | SimulationParameters) => {
     const payload: SimulationRequest =
       'scenario_name' in req && 'parameters' in req
         ? req
@@ -90,7 +91,9 @@ export const simulationApi = {
             scenario_name: `${req.scenario_type.replace('_', ' ')} Scenario`,
             parameters: req,
           }
-    return apiClient.post<ApiResponse<SimulationResponse>>('/simulations/run', payload)
+    // Runs on the background worker; the stored run is read back when it finishes.
+    const id = await runJob('simulation', payload)
+    return apiClient.get<ApiResponse<SimulationResponse>>(`/simulations/${id}`)
   },
 
   listSimulations: (params?: { page?: number; page_size?: number; scenario_type?: string }) => {

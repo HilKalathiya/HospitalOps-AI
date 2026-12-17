@@ -178,6 +178,10 @@ By default the agents use a deterministic rule-based planner (`LLM_PROVIDER=mock
 
 Both go through one OpenAI-compatible client. The model only plans which tool to call and writes the answer. Numbers always come from the tools (live MongoDB data, forecasts, simulation, optimizer). If the model is unreachable mid-run, the agent falls back to the rule-based planner instead of failing. The copilot header shows which engine is active.
 
+## Background worker
+
+Simulations and optimizer solves from the Scenarios page run as background jobs: `POST /api/v1/jobs/{simulation|optimization}` returns a job id at once, the `worker` service (`python -m app.worker`) runs it, and the browser gets a `job.finished` event over the live WebSocket (it also polls `GET /api/v1/jobs/{id}`). Every job is stored in the `jobs` collection; the worker re-queues jobs left RUNNING by a crashed worker. Without Redis, the API runs jobs itself in the background, so nothing else is needed for local development. `docker compose up` starts the worker.
+
 ## Monitoring agent and approvals
 
 `POST /api/v1/investigations/run` (or **Investigate now** on the Approvals page) scans occupancy, admission trends and forecasts, picks the riskiest department, then runs forecast → simulation → optimizer and stores a PENDING recommendation. A manager approves, rejects or modifies it with a reason; the decision is written to `audit_logs` and the linked alert closes. Set `MONITORING_INTERVAL_MINUTES` to run the scan in the background and `ALERT_WEBHOOK_URL` to post alerts to Slack/Teams.

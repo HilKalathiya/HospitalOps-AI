@@ -259,6 +259,15 @@ async def init_indexes() -> None:
         ]
     )
 
+    # ── jobs ──────────────────────────────────────────────────────────────────
+    # job_id: status lookups. mode + status + times: stale-job recovery by the worker.
+    await db["jobs"].create_indexes(
+        [
+            IndexModel([("job_id", ASCENDING)], unique=True, name="jobs_id_unique"),
+            IndexModel([("mode", ASCENDING), ("status", ASCENDING), ("started_at", ASCENDING)], name="jobs_recovery"),
+        ]
+    )
+
     # ── users ─────────────────────────────────────────────────────────────────
     # email: authentication lookup.
     # user_id: internal stable identifier.

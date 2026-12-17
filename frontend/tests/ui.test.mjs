@@ -128,3 +128,9 @@ test('live feed url, backoff and event filter', () => {
   assert.equal(changesAlerts('ping'), false)
   assert.equal(changesAlerts(undefined), false)
 })
+
+// ── Background jobs: poll quickly, then back off ──
+test('job poll delay backs off to 2 s', () => {
+  const { pollDelayMs } = load('src/api/jobs.ts')
+  assert.deepEqual([0, 1, 2, 3, 9].map(pollDelayMs), [250, 500, 1000, 2000, 2000])
+})
