@@ -404,6 +404,7 @@ def get_agent_runtime(
     if db is not None:
         # Live hospital tools: read this hospital's beds, admissions and resources.
         from app.agents.tools import (
+            FindSimilarSurgesTool,
             GetDepartmentStatusTool,
             GetHospitalForecastTool,
             GetHospitalStatusTool,
@@ -419,6 +420,7 @@ def get_agent_runtime(
         tool_registry.register(GetHospitalForecastTool(OperationalForecastService(analytics)))
         tool_registry.register(RunWhatIfScenarioTool(simulation_service))
         tool_registry.register(GetResourceInventoryTool(db))
+        tool_registry.register(FindSimilarSurgesTool(analytics, db))
 
     agent_registry = AgentRegistry(tool_registry)
     provider = create_default_llm_provider(get_settings())

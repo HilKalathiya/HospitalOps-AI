@@ -14,6 +14,7 @@ const SUGGESTIONS = [
   'How full is the ICU right now, and will it run out of beds this week?',
   'Which department is under the most pressure today?',
   'What happens if emergency admissions rise 30% for two weeks?',
+  'Have we seen an ICU surge like this before?',
   'What does our policy say about opening surge beds?',
 ]
 

@@ -7,6 +7,7 @@ from app.agents.tools.knowledge_tools import (
     SearchHospitalKnowledgeTool,
 )
 from app.agents.tools.operations_tools import (
+    FindSimilarSurgesTool,
     GetDepartmentStatusTool,
     GetHospitalForecastTool,
     GetHospitalStatusTool,
@@ -29,5 +30,6 @@ __all__ = [
     "GetDepartmentStatusTool",
     "GetHospitalForecastTool",
     "RunWhatIfScenarioTool",
+    "FindSimilarSurgesTool",
     "GetResourceInventoryTool",
 ]

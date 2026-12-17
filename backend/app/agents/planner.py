@@ -87,7 +87,7 @@ Option B — Provide the final answer when sufficient evidence has been gathered
 
 Live hospital data: for questions about the hospital right now (occupancy, free beds, a department,
 resources, the coming days, or "what if admissions rise"), call get_hospital_status, get_department_status,
-get_resource_inventory, get_hospital_forecast or run_what_if_scenario when they are listed below.
+get_resource_inventory, get_hospital_forecast, run_what_if_scenario or find_similar_surges when they are listed below.
 Quote numbers exactly as the tools return them. If no tool returned a number, say you do not have it.
 
 Available Registered Tools:

@@ -520,6 +520,7 @@ LIVE_TOOL_NAMES = {
     "get_hospital_forecast",
     "run_what_if_scenario",
     "get_resource_inventory",
+    "find_similar_surges",
 }
 
 _BENCHMARK_WORDS = ("benchmark", "nhsn", "hero dmc", "dataset", "national", "research")
@@ -529,6 +530,7 @@ _FORECAST_WORDS = ("forecast", "predict", "will ", "next week", "this week", "to
 _RESOURCE_WORDS = ("ventilator", "monitor", "equipment", "staff", "nurse", "resource", "dialysis", "infusion")
 _STATUS_WORDS = ("how full", "occupancy", "occupied", "bed", "free", "available", "pressure", "busy",
                  "right now", "today", "status", "capacity", "crowded", "overview", "situation")
+_SIMILAR = re.compile(r"(seen (this|it|that) before|similar|previous surge|past surge|last time|happened before|history)")
 _WHAT_IF = re.compile(r"(what\s+(happens|if)|if\s+\w+.*(rise|rises|increase|increases|jump|jumps|surge|drop|fall)|scenario|simulate)")
 _PCT = re.compile(r"([+-]?\d{1,3}(?:\.\d+)?)\s*(%|percent)")
 
@@ -554,6 +556,13 @@ def plan_operations_calls(task: str) -> list[tuple[str, dict[str, Any], str]]:
 
     dept = _find_department(t)
     calls: list[tuple[str, dict[str, Any], str]] = []
+
+    if _SIMILAR.search(t):
+        calls.append(("get_department_status", {"department_id": dept}, f"Read live census for {dept}.")
+                     if dept else ("get_hospital_status", {}, "Read live occupancy for every department."))
+        calls.append(("find_similar_surges", {"department_id": dept} if dept else {},
+                      "Look for earlier periods like the last week and what followed."))
+        return calls
 
     what_if = bool(_WHAT_IF.search(t)) and bool(_PCT.search(t) or "bed" in t)
     forecast = any(w in t for w in _FORECAST_WORDS)
@@ -607,3 +616,103 @@ def plan_operations_calls(task: str) -> list[tuple[str, dict[str, Any], str]]:
             "Simulate the scenario from today's real occupancy.",
         ))
     return calls
+
+
+# ── Similar past surges ───────────────────────────────────────────────────────
+
+
+class _SimilarInput(BaseModel):
+    department_id: str | None = Field(default=None, description="Department id or name; omit for the whole hospital")
+    window_days: int = Field(default=7, ge=3, le=21, description="Length of the recent period to match")
+    horizon_days: int = Field(default=7, ge=1, le=14, description="Days after each match to report")
+
+
+class FindSimilarSurgesTool(AgentTool):
+    """Earlier periods whose occupancy looked like the last week, and what happened next."""
+
+    def __init__(self, analytics: AnalyticsService, db: Any = None) -> None:
+        self.analytics = analytics
+        self.db = db
+
+    @property
+    def name(self) -> str:
+        return "find_similar_surges"
+
+    @property
+    def display_name(self) -> str:
+        return "Similar Past Surges"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Search this hospital's own history for periods whose occupancy level and trend looked like the "
+            "last week, and report what happened in the following days (peak, days at 95%+) and any "
+            "recommendation raised then. Use for 'have we seen this before', 'similar previous surges'."
+        )
+
+    @property
+    def category(self) -> ToolCategory:
+        return ToolCategory.OPERATIONS
+
+    @property
+    def input_schema(self) -> type[BaseModel]:
+        return _SimilarInput
+
+    @property
+    def required_permission(self) -> str:
+        return "hospital.read"
+
+    @property
+    def tags(self) -> list[str]:
+        return ["operations", "history", "surge", "analogue"]
+
+    async def execute(self, arguments: BaseModel, context: ToolContext) -> ToolResult:
+        from app.services.surge_history import (
+            DayPoint,
+            attach_responses,
+            describe,
+            find_similar_episodes,
+        )
+
+        args = arguments if isinstance(arguments, _SimilarInput) else _SimilarInput.model_validate(arguments)
+        dept_id = resolve_department(args.department_id) if args.department_id else None
+        if args.department_id and dept_id is None:
+            dept_id = args.department_id.upper()
+        history_days = 365
+        if dept_id:
+            rows = await self.analytics.department_daily(dept_id, days=history_days)
+            if not rows:
+                return ToolResult(success=False, error_message=f"Unknown department '{args.department_id}'.",
+                                  output_summary=f"Unknown department '{args.department_id}'.")
+            series = [DayPoint(r["date"], r["icu_occupancy_pct"], r["total_admissions"], r["emergency_admissions"])
+                      for r in rows]
+            label = dept_id
+        else:
+            rows = await self.analytics.daily(days=history_days)
+            depts = await self.analytics._departments()
+            capacity = sum(d.get("capacity") or 0 for d in depts)
+            series = [
+                DayPoint(r["date"], (r["icu_census"] + r["ward_census"]) / capacity * 100 if capacity else None,
+                         r["total_admissions"], r["emergency_admissions"])
+                for r in rows
+            ]
+            label = "The hospital"
+        # Days before the first admission on record carry no information.
+        first = next((i for i, p in enumerate(series) if p.admissions), len(series))
+        series = series[first:]
+        result = find_similar_episodes(series, window=args.window_days, horizon=args.horizon_days, k=3)
+        await attach_responses(self.db, result, dept_id)
+        summary = describe(result, label)
+        return _ok(
+            summary,
+            {"similar_surges": result, "department_id": dept_id},
+            len(result.get("matches", [])),
+            [
+                ProvenanceItem(
+                    category=ProvenanceCategory.OBSERVED_DATA,
+                    id=f"surge_history:{dept_id or 'hospital'}",
+                    label="Daily census rebuilt from the admissions collection",
+                    details={"observed": True, "days": len(series)},
+                )
+            ],
+        )
