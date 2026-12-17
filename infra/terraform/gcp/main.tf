@@ -29,6 +29,8 @@ locals {
     AUTH_COOKIE_SECURE        = "true"
     SEED_DEMO_USERS           = tostring(var.seed_demo_users)
     SEED_KNOWLEDGE_ON_STARTUP = "true"
+    # Generates the synthetic demo hospital once, only if the database has no departments.
+    SEED_OPERATIONAL_DATA_ON_STARTUP = tostring(var.seed_demo_users)
     # Cloud Run throttles CPU between requests, so a background loop is unreliable: run on demand.
     MONITORING_INTERVAL_MINUTES = "0"
     LOG_LEVEL                   = "INFO"

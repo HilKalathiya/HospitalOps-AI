@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     seed_demo_users: bool = True
     # Cloud Run disks are wiped on restart: re-load the synthetic SOPs when the vector store is empty.
     seed_knowledge_on_startup: bool = False
+    # Hosted demo: generate the synthetic hospital once if the database is empty.
+    seed_operational_data_on_startup: bool = False
 
     # ── Monitoring & alerts ───────────────────────────────────────────────────
     # 0 turns the background monitor off; investigations can still be run on demand.

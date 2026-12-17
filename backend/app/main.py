@@ -79,6 +79,14 @@ async def lifespan(app: FastAPI):
             exc,
         )
 
+    if settings.seed_operational_data_on_startup:
+        try:
+            from app.services.operational_seed import ensure_operational_seed
+
+            await ensure_operational_seed(await get_database())
+        except Exception as exc:
+            logger.error("Operational seed on startup failed: %s", exc)
+
     if settings.seed_knowledge_on_startup:
         try:
             from app.services.knowledge_seed import ensure_seed_knowledge
